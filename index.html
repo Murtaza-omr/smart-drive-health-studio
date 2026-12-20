@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>استوديو صحة أقراص SMART وNVMe | SMART &amp; NVMe Drive Health Studio — المبرمج مرتضى</title>
+<meta name="description" content="تحليل حقيقي محلي لمخرجات smartctl لأقراص HDD/SSD/NVMe: درجة صحة بخصومات معلنة، تنبيهات حرجة، مقارنة أقراص، لقطات تاريخية. Real local smartctl analysis by Programmer Mortada.">
+<style>
+:root{--bg:#070b16;--panel:rgba(20,28,48,.72);--panel2:rgba(28,38,64,.55);--line:rgba(120,160,255,.22);
+--txt:#eaf0ff;--mut:#9fb0d8;--acc:#38e1c6;--acc2:#7c6cff;--warn:#ffb648;--bad:#ff5d73;--good:#3ddc97;
+--rad:18px;--shadow:0 18px 50px rgba(0,0,0,.45)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:var(--txt);min-height:100vh;
+background:radial-gradient(900px 500px at 85% -10%,rgba(124,108,255,.35),transparent 60%),
+radial-gradient(800px 480px at 5% 0%,rgba(56,225,198,.22),transparent 55%),
+linear-gradient(160deg,#070b16,#0b1226 55%,#0a0f20)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 14px 90px}
+.hero{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:24px;padding:26px 22px;
+background:linear-gradient(135deg,rgba(56,225,198,.14),rgba(124,108,255,.16)),var(--panel);box-shadow:var(--shadow);
+backdrop-filter:blur(14px);animation:rise .6s ease both}
+.hero::after{content:"";position:absolute;inset:auto -60px -120px auto;width:320px;height:320px;border-radius:50%;
+background:radial-gradient(circle,rgba(56,225,198,.35),transparent 65%);animation:pulse 5s ease-in-out infinite;pointer-events:none}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.15);opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+h1{margin:0 0 8px;font-size:clamp(24px,4.5vw,40px);line-height:1.25}
+.sub{color:var(--mut);line-height:1.9;max-width:900px}
+.credit{margin-top:10px;font-weight:700;color:var(--acc)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:12px;
+padding:12px 16px;cursor:pointer;font:inherit;font-weight:600;transition:transform .18s,border-color .18s,background .18s}
+.btn:hover{transform:translateY(-2px);border-color:var(--acc)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--acc),#2bb3ff);color:#04231d;border:none}
+.btn.danger{border-color:rgba(255,93,115,.5);color:#ffb3bd}
+.btn.small{padding:9px 13px;font-size:.88em}
+.card{margin-top:18px;border:1px solid var(--line);border-radius:var(--rad);padding:20px;background:var(--panel);
+box-shadow:var(--shadow);backdrop-filter:blur(14px);animation:rise .6s ease both}
+.card h2{margin:0 0 6px;font-size:1.3em;display:flex;gap:10px;align-items:center}
+.hint{color:var(--mut);line-height:1.85;font-size:.95em}
+.ic{width:30px;height:30px;flex:none;color:var(--acc);transition:transform .25s}
+.card h2:hover .ic{transform:scale(1.18) rotate(-6deg)}
+.ic .spin{transform-origin:50% 50%;animation:spin 7s linear infinite}
+.ic .blink{animation:blink 1.8s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px;margin:14px 0}
+.kpi{border:1px solid var(--line);border-radius:14px;padding:14px;background:linear-gradient(160deg,rgba(56,225,198,.10),rgba(124,108,255,.08));transition:transform .2s}
+.kpi:hover{transform:translateY(-3px)}
+.kpi .v{font-size:1.7em;font-weight:800;line-height:1.2}
+.kpi .l{color:var(--mut);font-size:.9em;margin-top:2px}
+.kpi .bar{height:7px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:9px;overflow:hidden}
+.kpi .bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .8s cubic-bezier(.2,.8,.2,1)}
+canvas.chart{width:100%;height:200px;display:block;border:1px solid var(--line);border-radius:14px;background:rgba(5,9,20,.55)}
+.log{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;max-height:150px;overflow:auto;
+font-size:.9em;color:var(--mut);line-height:1.9}
+.log b{color:var(--acc)}
+textarea,input[type=text],select{width:100%;background:rgba(5,9,20,.6);border:1px solid var(--line);color:var(--txt);
+border-radius:12px;padding:11px 13px;font:inherit;margin-top:8px}
+textarea{min-height:170px;direction:ltr;text-align:left;font-family:Consolas,Menlo,monospace;font-size:16px;line-height:1.55}
+textarea:focus,input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
+label.f{display:block;margin-top:12px;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}.wrap{padding:12px 8px 90px}.card{padding:15px 13px}.hero{padding:20px 15px}}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.93em}
+th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:start;vertical-align:top}
+th{color:var(--acc)}
+tr{transition:background .15s}tbody tr:hover{background:rgba(56,225,198,.06)}
+.tblwrap{overflow-x:auto}
+.tblwrap table{min-width:560px}
+.grid2>*{min-width:0}
+td,th{overflow-wrap:anywhere}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.85em;font-weight:700;border:1px solid}
+.pill.good{color:var(--good);border-color:var(--good)} .pill.watch{color:var(--warn);border-color:var(--warn)}
+.pill.critical{color:var(--bad);border-color:var(--bad)} .pill.info{color:var(--acc);border-color:var(--acc)}
+.drive{border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px;background:var(--panel2);animation:rise .45s ease both}
+.drive h3{margin:0 0 4px;font-size:1.12em;word-break:break-word}
+.gauge{height:14px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:10px 0 4px}
+.gauge i{display:block;height:100%;width:0;border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.finding{border-inline-start:4px solid var(--acc);padding:8px 12px;margin-top:9px;background:rgba(5,9,20,.45);border-radius:0 10px 10px 0;line-height:1.8}
+[dir=ltr] .finding{border-radius:10px 0 0 10px}
+.finding.critical{border-color:var(--bad)} .finding.watch{border-color:var(--warn)} .finding.good{border-color:var(--good)}
+.finding small{color:var(--mut);display:block}
+.mono{font-family:Consolas,Menlo,monospace;direction:ltr;unicode-bidi:embed}
+code{background:rgba(56,225,198,.14);padding:1px 7px;border-radius:7px;direction:ltr;unicode-bidi:embed;font-family:Consolas,monospace}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut);line-height:1.9;margin-top:12px}
+footer.contact{margin-top:26px;text-align:center;color:var(--mut);line-height:2}
+footer.contact a{color:var(--acc);text-decoration:none;font-weight:700}
+.hidden{display:none!important}
+/* Sabouna assistant */
+#sabBtn{position:fixed;bottom:20px;inset-inline-end:20px;width:64px;height:64px;border-radius:50%;border:none;cursor:pointer;z-index:60;
+background:radial-gradient(circle at 35% 30%,#ff8a8a,#e81f2e 60%,#a30d1a);box-shadow:0 12px 30px rgba(232,31,46,.45);
+transition:transform .2s;animation:bob 3.2s ease-in-out infinite}
+#sabBtn:hover{transform:scale(1.08)} #sabBtn:active{transform:scale(.94)}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -6px}}
+#sabBtn .eye{position:absolute;top:20px;width:15px;height:19px;background:#fff;border-radius:50%;overflow:hidden}
+#sabBtn .eye.l{inset-inline-start:14px} #sabBtn .eye.r{inset-inline-end:14px}
+#sabBtn .pupil{position:absolute;left:50%;top:50%;width:7px;height:9px;margin:-4.5px 0 0 -3.5px;background:#141414;border-radius:50%;transition:transform .12s}
+#sabPanel{transition:opacity .18s,transform .18s;position:fixed;bottom:96px;inset-inline-end:20px;width:min(390px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 120px));
+display:flex;flex-direction:column;z-index:61;border:1px solid var(--line);border-radius:20px;background:rgba(13,19,38,.97);
+box-shadow:var(--shadow);overflow:hidden;animation:rise .3s ease both}
+#sabPanel.closing{opacity:0;transform:translateY(10px)}
+#sabPanel .head{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;font-weight:800;
+background:linear-gradient(135deg,rgba(232,31,46,.25),rgba(124,108,255,.2))}
+#sabMsgs{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:10px;line-height:1.8;font-size:.95em}
+.msg{padding:10px 13px;border-radius:14px;max-width:92%;white-space:pre-wrap;word-break:break-word}
+.msg.bot{background:rgba(56,225,198,.12);align-self:flex-start}
+.msg.me{background:rgba(124,108,255,.25);align-self:flex-end}
+.sugg{display:flex;gap:7px;flex-wrap:wrap;padding:0 14px 10px}
+.sugg button{border:1px solid var(--line);background:transparent;color:var(--acc);border-radius:99px;padding:9px 14px;cursor:pointer;font:inherit;font-size:.85em}
+.sugg button:hover{border-color:var(--acc)}
+#sabForm{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+#sabForm input{margin:0;flex:1}
+#sabForm .btn{flex:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+.btn:focus-visible,a:focus-visible,.sugg button:focus-visible,#sabBtn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media print{#sabBtn,#sabPanel,.row .btn,#inputCard,.log{display:none!important}
+body{background:#fff;color:#111}.card,.hero,.kpi,.drive,.finding{background:#fff!important;color:#111;box-shadow:none;break-inside:avoid;border-color:#bbb}
+.hint,.kpi .l,footer.contact{color:#333}th{color:#111}canvas.chart{background:#fff}
+.gauge i,.kpi .bar i{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <h1 data-i18n="title">استوديو صحة أقراص SMART وNVMe</h1>
+  <div class="sub" data-i18n="subtitle"></div>
+  <div class="credit" data-i18n="credit">المبرمج مرتضى / Programmer Mortada</div>
+  <div class="row">
+    <button class="btn primary" id="langBtn" type="button"></button>
+    <button class="btn" id="sampleBtn" type="button"></button>
+    <button class="btn" id="exportJsonBtn" type="button"></button>
+    <button class="btn" id="exportCsvBtn" type="button"></button>
+    <button class="btn" id="printBtn" type="button"></button>
+  </div>
+</header>
+
+<section class="card" id="dashCard">
+  <h2><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><g class="spin"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></g></svg><span data-i18n="dashTitle"></span></h2>
+  <div class="hint" data-i18n="dashHint"></div>
+  <div class="kpis" id="kpis"></div>
+  <canvas class="chart" id="healthChart" width="1000" height="200" role="img" aria-label=""></canvas>
+  <div class="hint" id="chartCap"></div>
+  <div class="log" id="eventLog" aria-live="polite"></div>
+</section>
+
+<section class="card" id="inputCard">
+  <h2><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><circle class="blink" cx="8" cy="12" r="1.6" fill="currentColor"/><path d="M13 9h5M13 12h5M13 15h3"/></svg><span data-i18n="inputTitle"></span></h2>
+  <div class="hint" id="howHint"></div>
+  <label class="f" for="smartText" data-i18n="pasteLbl"></label>
+  <textarea id="smartText" spellcheck="false" placeholder="smartctl -a /dev/sda   …   or   smartctl -j -a /dev/nvme0"></textarea>
+  <div class="row">
+    <button class="btn primary" id="analyzeBtn" type="button"></button>
+    <label class="btn" for="fileInput" id="fileLbl" tabindex="0" role="button"></label>
+    <input type="file" id="fileInput" accept=".txt,.json,.log,text/plain,application/json" multiple hidden>
+    <button class="btn" id="snapshotBtn" type="button"></button>
+    <button class="btn danger" id="clearBtn" type="button"></button>
+  </div>
+  <div id="parseMsg" role="status" aria-live="polite"></div>
+</section>
+
+<section class="card">
+  <h2><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"/><path class="blink" d="M9 12l2 2 4-4"/></svg><span data-i18n="drivesTitle"></span></h2>
+  <div class="hint" data-i18n="drivesHint"></div>
+  <div id="driveList"></div>
+</section>
+
+<section class="card">
+  <h2><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><g class="blink"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></g></svg><span data-i18n="compareTitle"></span></h2>
+  <div class="hint" data-i18n="compareHint"></div>
+  <div class="tblwrap" id="compareOut"></div>
+</section>
+
+<section class="card">
+  <h2><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><g class="spin"><path d="M12 12V7M12 12l3 3"/></g></svg><span data-i18n="historyTitle"></span></h2>
+  <div class="hint" data-i18n="historyHint"></div>
+  <div class="tblwrap" id="historyOut"></div>
+  <div class="row"><button class="btn danger small" id="clearHistBtn" type="button"></button></div>
+</section>
+
+<section class="card">
+  <h2><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l5 5v13H6z"/><path class="blink" d="M9 12h7M9 16h7M9 8h3"/></svg><span data-i18n="methodTitle"></span></h2>
+  <div class="hint" id="methodBody"></div>
+</section>
+
+<footer class="contact">
+  <div><b data-i18n="credit">المبرمج مرتضى / Programmer Mortada</b></div>
+  <div><span data-i18n="contact">تواصل</span>:
+    Instagram <a href="https://instagram.com/hd34" target="_blank" rel="noopener">@hd34</a> ·
+    <a href="tel:+17633422732" dir="ltr">+17633422732</a> ·
+    <a href="tel:+447576061496" dir="ltr">+447576061496</a>
+  </div>
+</footer>
+</div>
+
+<button id="sabBtn" type="button" aria-label="Sabouna AI" aria-expanded="false" aria-controls="sabPanel">
+  <span class="eye l"><span class="pupil"></span></span>
+  <span class="eye r"><span class="pupil"></span></span>
+</button>
+<div id="sabPanel" class="hidden" role="dialog" aria-label="Sabouna AI">
+  <div class="head"><span>🔴 <span data-i18n="sabName">صابونة AI</span></span>
+    <button class="btn small" id="sabClose" type="button">✕</button></div>
+  <div id="sabMsgs" role="log" aria-live="polite"></div>
+  <div class="sugg" id="sabSugg"></div>
+  <form id="sabForm">
+    <input type="text" id="sabInput" maxlength="500" autocomplete="off">
+    <button class="btn primary" type="submit" id="sabSend"></button>
+  </form>
+</div>
+
+<script>
+"use strict";
+/* ===== Pure SMART core: real parsing + disclosed scoring, no fake data ===== */
+function num(v){ if(v===null||v===undefined) return null; var n=Number(String(v).replace(/,/g,"")); return isFinite(n)?n:null; }
+function capBytesToGB(b){ return b==null?null:b/1e9; }
+function parseCapacityText(s){
+  if(!s) return null;
+  var m=String(s).match(/([\d,]+)\s*bytes/i); if(m) return num(m[1]);
+  m=String(s).match(/^\s*([\d,]{7,})/); if(m) return num(m[1]); /* NVMe: "1,000,204,886,016 [1.00 TB]" */
+  m=String(s).match(/([\d.]+)\s*(TB|GB|MB)/i);
+  if(m){ var v=parseFloat(m[1]); var u=m[2].toUpperCase(); return v*(u==="TB"?1e12:u==="GB"?1e9:1e6); }
+  return null;
+}
+function field(text,names){
+  for(var i=0;i<names.length;i++){
+    var re=new RegExp("^\\s*"+names[i]+"\\s*:\\s*(.+)$","im");
+    var m=text.match(re); if(m) return m[1].trim();
+  }
+  return null;
+}
+function parseSmartText(text){
+  var d={source:"text",type:"ATA",model:null,serial:null,firmware:null,capacityBytes:null,
+    overall:null,tempC:null,powerHours:null,powerCycles:null,attrs:[],nvme:null,warnings:[]};
+  d.model=field(text,["Device Model","Model Number","Model Family","Model"]);
+  d.serial=field(text,["Serial Number","Serial"]);
+  d.firmware=field(text,["Firmware Version","Firmware"]);
+  d.capacityBytes=parseCapacityText(field(text,["User Capacity","Total NVM Capacity","Namespace 1 Size/Capacity","Capacity"]));
+  var ov=text.match(/SMART overall-health self-assessment test result:\s*(\w+)/i)||text.match(/SMART Health Status:\s*(\w+)/i);
+  if(ov) d.overall=/pass|ok/i.test(ov[1])?"PASSED":"FAILED";
+  var isNvme=/Percentage Used|Available Spare|Critical Warning|Media and Data Integrity/i.test(text)&&!/Reallocated_Sector/i.test(text);
+  /* ATA attribute table */
+  var lines=text.split(/\r?\n/);
+  lines.forEach(function(ln){
+    var m=ln.match(/^\s*(\d{1,3})\s+([A-Za-z0-9_\-]+)\s+(0x[0-9a-fA-F]+)\s+(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s+(\S+)\s+(\S+)\s+(\S+)\s+(.+)$/);
+    if(m){
+      var rawStr=m[10].trim();
+      var raw=num((rawStr.match(/^-?\d[\d,]*/) || [null])[0]);
+      d.attrs.push({id:+m[1],name:m[2],value:+m[4],worst:+m[5],thresh:+m[6],type:m[7],whenFailed:m[9],raw:raw,rawStr:rawStr});
+    }
+  });
+  function attr(id){ for(var i=0;i<d.attrs.length;i++) if(d.attrs[i].id===id) return d.attrs[i]; return null; }
+  if(isNvme||d.attrs.length===0){
+    var nv={};
+    function nf(label){ var v=field(text,[label]); return v==null?null:num((v.match(/-?[\d,]+/)||[null])[0]); }
+    nv.percentageUsed=nf("Percentage Used");
+    nv.availableSpare=nf("Available Spare(?! Threshold)");
+    nv.spareThreshold=nf("Available Spare Threshold");
+    var cwRaw=field(text,["Critical Warning"]);
+    nv.criticalWarning=cwRaw==null?null:(/0x[0-9a-f]+/i.test(cwRaw)?parseInt(cwRaw.match(/0x[0-9a-f]+/i)[0],16):nf("Critical Warning"));
+    nv.unsafeShutdowns=nf("Unsafe Shutdowns");
+    nv.mediaErrors=nf("Media and Data Integrity Errors");
+    nv.errorLogEntries=nf("Error Information Log Entries");
+    var duR=field(text,["Data Units Read"]), duW=field(text,["Data Units Written"]);
+    nv.dataUnitsRead=duR==null?null:num((duR.match(/[\d,]+/)||[null])[0]);
+    nv.dataUnitsWritten=duW==null?null:num((duW.match(/[\d,]+/)||[null])[0]);
+    if(Object.keys(nv).some(function(k){return nv[k]!==null;})){ d.type="NVMe"; d.nvme=nv; }
+  }
+  var tempF=field(text,["Temperature"])||field(text,["Temperature Sensor 1"]);
+  if(tempF){ var tm=tempF.match(/(-?\d+)\s*(?:°?C|Celsius)/i)||tempF.match(/^(-?\d+)/);
+    if(tm){ d.tempC=+tm[1]; if(/Fahrenheit/i.test(tempF)) d.tempC=Math.round((d.tempC-32)*5/9); } }
+  var poh=field(text,["Power On Hours","Power_On_Hours"]);
+  if(poh) d.powerHours=num((poh.match(/[\d,]+/)||[null])[0]);
+  var pc=field(text,["Power Cycles","Power_Cycle_Count"]);
+  if(pc) d.powerCycles=num((pc.match(/[\d,]+/)||[null])[0]);
+  if(d.type==="ATA"&&d.attrs.length){
+    var t=attr(194)||attr(190); if(t&&d.tempC===null&&t.raw!==null&&t.raw<150) d.tempC=t.raw;
+    var h=attr(9); if(h&&d.powerHours===null) d.powerHours=h.raw;
+    var c=attr(12); if(c&&d.powerCycles===null) d.powerCycles=c.raw;
+  }
+  if(!d.attrs.length&&!d.nvme) return null;
+  if(!d.model) d.model="Unknown drive";
+  if(d.tempC!==null&&(d.tempC>150||d.tempC<-50)) d.tempC=null;
+  return d;
+}
+function parseSmartJson(obj){
+  if(!obj||typeof obj!=="object") return null;
+  function str(v){ return v==null?null:String(v).slice(0,200); }
+  var nsCap=(Array.isArray(obj.nvme_namespaces)&&obj.nvme_namespaces[0]&&obj.nvme_namespaces[0].size)?obj.nvme_namespaces[0].size.bytes:null;
+  var d={source:"json",type:"ATA",model:str(obj.model_name||obj.model_family),
+    serial:str(obj.serial_number),firmware:str(obj.firmware_version),
+    capacityBytes:num((obj.user_capacity&&obj.user_capacity.bytes)||obj.nvme_total_capacity||nsCap),
+    overall:(obj.smart_status&&typeof obj.smart_status.passed==="boolean")?(obj.smart_status.passed?"PASSED":"FAILED"):null,
+    tempC:num(obj.temperature&&obj.temperature.current),
+    powerHours:num(obj.power_on_time&&obj.power_on_time.hours),
+    powerCycles:num(obj.power_cycle_count),attrs:[],nvme:null,warnings:[]};
+  var tbl=obj.ata_smart_attributes&&obj.ata_smart_attributes.table;
+  if(Array.isArray(tbl)) tbl.forEach(function(a){
+    var rawV=num(a.raw&&a.raw.value);
+    d.attrs.push({id:num(a.id)||0,name:str(a.name)||"",value:num(a.value),worst:num(a.worst),thresh:num(a.thresh),
+      type:(a.flags&&a.flags.prefailure)?"Pre-fail":"Old_age",
+      whenFailed:str(a.when_failed)||"-",raw:rawV,
+      rawStr:str(a.raw&&a.raw.string)||(rawV==null?"—":String(rawV))});
+  });
+  var nv=obj.nvme_smart_health_information_log;
+  if(nv&&typeof nv==="object"){ d.type="NVMe"; d.nvme={percentageUsed:num(nv.percentage_used),availableSpare:num(nv.available_spare),
+    spareThreshold:num(nv.available_spare_threshold),criticalWarning:num(nv.critical_warning),
+    unsafeShutdowns:num(nv.unsafe_shutdowns),mediaErrors:num(nv.media_errors),
+    errorLogEntries:num(nv.num_err_log_entries),dataUnitsRead:num(nv.data_units_read),dataUnitsWritten:num(nv.data_units_written)};
+    if(d.tempC===null) d.tempC=num(nv.temperature);
+    if(d.powerHours===null) d.powerHours=num(nv.power_on_hours);
+    if(d.powerCycles===null) d.powerCycles=num(nv.power_cycles);
+    if(!Object.keys(d.nvme).some(function(k){return d.nvme[k]!==null;})) d.nvme=null;
+  }
+  if(d.attrs.length){
+    function jattr(id){ for(var i=0;i<d.attrs.length;i++) if(d.attrs[i].id===id) return d.attrs[i]; return null; }
+    var jt=jattr(194)||jattr(190); if(jt&&d.tempC===null&&jt.raw!==null&&jt.raw<150) d.tempC=jt.raw;
+    var jh=jattr(9); if(jh&&d.powerHours===null) d.powerHours=jh.raw;
+    var jc=jattr(12); if(jc&&d.powerCycles===null) d.powerCycles=jc.raw;
+  }
+  if(!d.attrs.length&&!d.nvme) return null;
+  if(d.tempC!==null&&(d.tempC>150||d.tempC<-50)) d.tempC=null;
+  if(!d.model) d.model="Unknown drive";
+  return d;
+}
+function parseSmartInput(text){
+  var t=String(text||"").trim(); if(!t) return {error:"empty"};
+  if(t[0]==="{"){ try{ var o=JSON.parse(t); var d=parseSmartJson(o);
+      return d?{drive:d}:{error:(o&&(o.model_name||o.model_family))?"insufficient":"json-shape"}; }
+    catch(e){ return {error:"json-parse"}; } }
+  var d2=parseSmartText(t);
+  if(d2) return {drive:d2};
+  return {error:/Device Model|Model Number|Model Family|SMART overall-health/i.test(t)?"insufficient":"unrecognized"};
+}
+/* Scoring: every deduction is returned so the UI can disclose it. */
+function scoreDrive(d){
+  var score=100, findings=[];
+  function add(sev,pts,code,detail){ score-=pts; findings.push({sev:sev,pts:pts,code:code,detail:detail}); }
+  function attr(id){ for(var i=0;i<d.attrs.length;i++) if(d.attrs[i].id===id) return d.attrs[i]; return null; }
+  if(d.overall==="FAILED") add("critical",60,"overall-failed",{});
+  if(d.type==="NVMe"&&d.nvme){
+    var n=d.nvme;
+    if(n.criticalWarning>0) add("critical",30,"nvme-critical-warning",{v:n.criticalWarning});
+    if(n.percentageUsed!=null){
+      if(n.percentageUsed>=100) add("critical",40,"wear-100",{v:n.percentageUsed});
+      else if(n.percentageUsed>=90) add("critical",25,"wear-90",{v:n.percentageUsed});
+      else if(n.percentageUsed>=80) add("watch",15,"wear-80",{v:n.percentageUsed});
+      else if(n.percentageUsed>=70) add("watch",8,"wear-70",{v:n.percentageUsed});
+    }
+    if(n.availableSpare!=null&&n.spareThreshold!=null){
+      if(n.availableSpare<=n.spareThreshold) add("critical",30,"spare-low",{v:n.availableSpare,t:n.spareThreshold});
+      else if(n.availableSpare<=n.spareThreshold+5) add("watch",15,"spare-near",{v:n.availableSpare,t:n.spareThreshold});
+    } else if(n.availableSpare!=null&&n.availableSpare<=10) add("critical",30,"spare-low",{v:n.availableSpare,t:null});
+    if(n.mediaErrors>0) add("critical",Math.min(25,10+n.mediaErrors),"media-errors",{v:n.mediaErrors});
+    if(n.unsafeShutdowns!=null&&n.unsafeShutdowns>=100) add("watch",5,"unsafe-shutdowns",{v:n.unsafeShutdowns});
+  }
+  if(d.attrs.length){
+    var crit=[[5,"reallocated",function(r){return Math.min(40,10+r*2);}],
+              [197,"pending",function(r){return Math.min(35,10+r*3);}],
+              [198,"uncorrectable",function(r){return Math.min(35,10+r*3);}],
+              [187,"reported-uncorrect",function(r){return Math.min(25,8+r);}],
+              [10,"spin-retry",function(r){return Math.min(20,8+r*2);}],
+              [188,"command-timeout",function(r){return Math.min(15,5+r);}],
+              [184,"end-to-end",function(r){return Math.min(20,8+r*2);} ]];
+    crit.forEach(function(c){ var a=attr(c[0]); if(!a||!(a.raw>0)) return;
+      var raw=a.raw;
+      if(c[0]===188&&raw>65535){ /* Seagate packs three 16-bit counters */
+        raw=(raw%65536)+(Math.floor(raw/65536)%65536)+(Math.floor(raw/4294967296)%65536); }
+      if(!(raw>0)) return;
+      var pts=c[2](raw);
+      add((pts>=15||raw>=10)?"critical":"watch",pts,c[1],{v:raw,id:c[0]}); });
+    var crc=attr(199); if(crc&&crc.raw>0) add("watch",5,"crc-errors",{v:crc.raw,id:199});
+    var wear=attr(231)||attr(233)||attr(177);
+    if(wear&&wear.value!=null&&wear.value<=20) add("critical",25,"ssd-wear-low",{v:wear.value,id:wear.id});
+    else if(wear&&wear.value!=null&&wear.value<=40) add("watch",12,"ssd-wear-mid",{v:wear.value,id:wear.id});
+    d.attrs.forEach(function(a){
+      if(a.whenFailed&&a.whenFailed!=="-"&&a.whenFailed!=="") add("critical",20,"attr-failed",{id:a.id,name:a.name});
+      else if(a.thresh>0&&a.value<=a.thresh) add("critical",15,"attr-below-thresh",{id:a.id,name:a.name,v:a.value,t:a.thresh});
+    });
+  }
+  if(d.tempC!=null){
+    if(d.tempC>65) add("critical",15,"temp-very-hot",{v:d.tempC});
+    else if(d.tempC>55) add("watch",8,"temp-hot",{v:d.tempC});
+    else if(d.tempC>=50) add("watch",4,"temp-warm",{v:d.tempC});
+  }
+  if(d.powerHours!=null){
+    if(d.powerHours>=60000) add("watch",10,"age-very-old",{v:d.powerHours});
+    else if(d.powerHours>=40000) add("watch",5,"age-old",{v:d.powerHours});
+  }
+  score=Math.max(0,Math.min(100,Math.round(score)));
+  if(d.overall==="FAILED") score=Math.min(score,20);
+  var status=findings.some(function(f){return f.sev==="critical";})||score<60?"critical":
+             (findings.length||score<90)?"watch":"good";
+  var grade=score>=95?"A":score>=85?"B":score>=70?"C":score>=50?"D":"F";
+  return {score:score,grade:grade,status:status,findings:findings};
+}
+function derived(d){
+  var out={capacityGB:capBytesToGB(d.capacityBytes),
+    ageYears:d.powerHours==null?null:d.powerHours/8766,
+    writtenTB:null,readTB:null,lifeLeftPct:null};
+  if(d.nvme){
+    if(d.nvme.dataUnitsWritten!=null) out.writtenTB=d.nvme.dataUnitsWritten*512000/1e12;
+    if(d.nvme.dataUnitsRead!=null) out.readTB=d.nvme.dataUnitsRead*512000/1e12;
+    if(d.nvme.percentageUsed!=null) out.lifeLeftPct=Math.max(0,Math.min(100,100-d.nvme.percentageUsed));
+  }
+  return out;
+}
+</script>
+
+<script>
+"use strict";
+var I18N={
+ar:{dir:"rtl",langBtn:"English",title:"استوديو صحة أقراص SMART وNVMe",
+subtitle:"الصق مخرجات smartctl الحقيقية لقرص HDD أو SSD أو NVMe (نص أو JSON) فيحلّلها المتصفح محلياً بالكامل: درجة صحة من 100 بخصومات معلنة سطراً بسطر، تنبيهات حرجة (قطاعات مُعاد تخصيصها/معلّقة، تآكل NVMe، احتياطي منخفض، حرارة)، مقارنة بين أقراصك، ولقطات تاريخية تكشف تدهور القرص عبر الزمن. لا تغادر بيانات أقراصك جهازك أبداً.",
+credit:"المبرمج مرتضى / Programmer Mortada",contact:"تواصل",
+sample:"تحميل عيّنات توضيحية",exportJson:"تصدير JSON",exportCsv:"تصدير CSV",print:"طباعة التقرير",
+dashTitle:"لوحة التحكم",dashHint:"مؤشرات حقيقية محسوبة من الأقراص التي حلّلتها أنت الآن — تتحدث فوراً مع كل قرص تضيفه أو تحذفه.",
+kDrives:"أقراص محلّلة",kWorst:"أسوأ درجة صحة",kCritical:"تنبيهات حرجة",kTemp:"متوسط الحرارة °C",kCap:"السعة الكلية TB",kHours:"مجموع ساعات التشغيل",
+chartCap:"درجة صحة كل قرص (أخضر ≥90، أصفر 60–89، أحمر <60) — مرّر/المس لقراءة القيم في بطاقات الأقراص أسفل.",
+chartEmpty:"لا أقراص بعد — الصق مخرجات smartctl أو حمّل العيّنات التوضيحية لترى الرسم.",
+inputTitle:"إدخال بيانات القرص الحقيقية",
+how:"كيف تجلب البيانات؟ ثبّت <code>smartmontools</code> ثم شغّل: لينكس <code>sudo smartctl -a /dev/sda</code> أو <code>sudo smartctl -a /dev/nvme0</code> · ويندوز (كمسؤول) <code>smartctl -a C:</code> · ماك <code>sudo smartctl -a /dev/disk0</code>. الصيغة JSON تعمل أيضاً: <code>smartctl -j -a /dev/sda</code>. انسخ المخرجات كاملة والصقها هنا، أو ارفع ملف .txt/.json. التحليل محلي 100٪.",
+pasteLbl:"مخرجات smartctl (نص أو JSON) — قرص واحد كل مرة",
+analyze:"تحليل القرص",upload:"رفع ملف/ملفات",snapshot:"حفظ لقطة تاريخية",clear:"مسح الأقراص",
+drivesTitle:"الأقراص المحلّلة ونتائجها",drivesHint:"كل بطاقة: درجة الصحة والخصومات المعلنة والنتائج بتوصيات عملية، وجدول سمات SMART كاملاً كما ورد من القرص.",
+compareTitle:"مقارنة الأقراص",compareHint:"مرتّبة من الأسوأ صحة إلى الأفضل لتقرر أي قرص تستبدل أو تنسخ احتياطياً أولاً.",
+historyTitle:"اللقطات التاريخية (على جهازك)",historyHint:"احفظ لقطة اليوم ثم قارن بعد أسابيع: نمو القطاعات المُعاد تخصيصها أو تآكل NVMe بين لقطتين علامة تدهور حقيقية. تُحفظ في متصفحك فقط.",
+clearHist:"مسح اللقطات",methodTitle:"منهجية الدرجة — شفافية كاملة",
+method:"الدرجة تبدأ 100 وتُخصم نقاط معلنة فقط، وكل خصم يظهر في بطاقة القرص: فشل التقييم الذاتي SMART ‏−60 (والدرجة تُحبس عند 20)، قطاعات مُعاد تخصيصها (5) حتى −40، معلّقة (197)/غير قابلة للتصحيح (198) حتى −35، أخطاء مُبلَّغة (187) حتى −25، إعادة تدوير (10)/End-to-End ‏(184) حتى −20، مهلات أوامر (188) حتى −15، أخطاء CRC ‏(199) −5، تآكل SSD متبقٍّ 40٪ أو أقل −12 و20٪ أو أقل −25، سمة فشلت فعلياً −20 أو عند/تحت عتبتها −15 (قد تتراكم مع خصمها الخام)، تحذير NVMe الحرج −30، تآكل NVMe ‏70٪+ −8 و80٪+ −15 و90٪+ −25 و100٪ −40، احتياطي NVMe عند العتبة −30 وقربها −15، أخطاء وسائط NVMe حتى −25، إطفاءات غير آمنة 100+ −5، حرارة 50°+ −4 و56°+ −8 وفوق 65° −15، عمر 40 ألف ساعة+ −5 و60 ألف+ −10. مجموع الخصومات قد يتجاوز الدرجة الفعلية بسبب حبس الفشل عند 20 وأرضية الصفر. الدرجة تقدير إرشادي من بيانات القرص نفسه وليست تنبؤاً مضموناً بالعطل — أي تنبيه حرج يعني: انسخ احتياطياً الآن. نسبة «العمر المتبقي» هي تقدير الشركة المصنّعة (100 − Percentage Used).",
+emptyDrives:"لا أقراص محلّلة بعد. الصق مخرجات smartctl أعلاه واضغط «تحليل القرص»، أو حمّل العيّنات التوضيحية لتجربة الأداة فوراً.",
+emptyCompare:"أضف قرصاً واحداً على الأقل لتظهر المقارنة.",
+emptyHistory:"لا لقطات محفوظة بعد. حلّل قرصاً ثم اضغط «حفظ لقطة تاريخية».",
+health:"الصحة",grade:"التقدير",statusGood:"سليم",statusWatch:"يحتاج مراقبة",statusCritical:"حرج — انسخ احتياطياً الآن",
+model:"الموديل",serial:"الرقم التسلسلي",type:"النوع",capacity:"السعة",temp:"الحرارة",powerHours:"ساعات التشغيل",
+powerCycles:"دورات التشغيل",overall:"التقييم الذاتي",ageYears:"العمر التشغيلي (سنة)",written:"المكتوب TB",read:"المقروء TB",
+lifeLeft:"العمر المتبقي (تقدير المصنّع)",wear:"التآكل المستخدم",spare:"الاحتياطي المتاح",remove:"حذف",
+noFindings:"لا خصومات: كل المؤشرات الحرجة نظيفة في هذه البيانات.",
+deduction:"خصم",points:"نقطة",
+attrTable:"سمات SMART كما وردت",aId:"ID",aName:"السمة",aVal:"القيمة",aWorst:"الأسوأ",aThresh:"العتبة",aRaw:"الخام",aFail:"فشل",
+cDrive:"القرص",cScore:"الصحة",cStatus:"الحالة",cTemp:"الحرارة",cHours:"الساعات",cCap:"السعة TB",cFindings:"تنبيهات",
+hWhen:"الوقت",hDrive:"القرص",hScore:"الصحة",hRealloc:"مُعاد تخصيصها",hPending:"معلّقة",hWear:"تآكل NVMe ٪",hDelta:"التغيّر عن اللقطة السابقة",
+parseOk:"تم تحليل القرص وإضافته إلى اللوحة.",parseDup:"هذا القرص (نفس الرقم التسلسلي) موجود أصلاً — حُدّثت بياناته بالجديدة.",
+errEmpty:"الصق مخرجات smartctl أولاً.",errJson:"JSON غير صالح — تأكد أنك نسخت مخرجات smartctl -j كاملة.",
+errJsonShape:"JSON صالح لكنه ليس مخرجات smartctl معروفة (لا موديل ولا سمات ولا سجل NVMe).",
+errUnrecognized:"لم أتعرف على هذه البيانات: لا موديل ولا جدول سمات SMART ولا حقول NVMe. الصق مخرجات smartctl -a كاملة.",
+sampleLoaded:"حُمّلت 3 عيّنات توضيحية (NVMe سليم، HDD متدهور، SSD متآكل) — استبدلها ببيانات أقراصك الحقيقية.",
+sampleAlready:"العيّنات محمّلة أصلاً.",cleared:"مُسحت الأقراص من اللوحة (اللقطات التاريخية باقية).",
+snapSaved:"حُفظت لقطة تاريخية للأقراص الحالية على جهازك.",snapNone:"حلّل قرصاً أولاً ثم احفظ اللقطة.",
+histCleared:"مُسحت اللقطات التاريخية.",fileDone:"عولجت الملفات المرفوعة.",exportNone:"لا أقراص لتصديرها بعد.",
+logStart:"الاستوديو جاهز — بانتظار بيانات قرص حقيقية.",
+fOverall:"فشل التقييم الذاتي SMART للقرص نفسه — العطل وشيك بحسب القرص.",rOverall:"انسخ بياناتك احتياطياً فوراً واستبدل القرص؛ لا تثق به بأي بيانات وحيدة النسخة.",
+fRealloc:"قطاعات مُعاد تخصيصها (سمة 5): {v} قطاعاً تالفاً نُقل لاحتياطي القرص.",rRealloc:"انسخ احتياطياً الآن وراقب الرقم: أي نمو يعني تدهوراً نشطاً واستبدالاً قريباً.",
+fPending:"قطاعات معلّقة (سمة 197): {v} قطاعاً غير مقروء بانتظار إعادة التخصيص.",rPending:"انسخ احتياطياً فوراً؛ القطاعات المعلّقة من أقوى مؤشرات العطل القريب.",
+fUncorrect:"قطاعات غير قابلة للتصحيح (سمة 198): {v}.",rUncorrect:"انسخ احتياطياً فوراً وفكّر بالاستبدال.",
+fReported:"أخطاء غير قابلة للتصحيح مُبلَّغة (سمة 187): {v}.",rReported:"راقب النمو وانسخ احتياطياً بانتظام.",
+fSpin:"محاولات إعادة تدوير فاشلة (سمة 10): {v}.",rSpin:"قد تكون مشكلة محرك/طاقة — انسخ احتياطياً وافحص التغذية.",
+fTimeout:"مهلات أوامر (سمة 188): {v}.",rTimeout:"افحص الكابل والطاقة؛ إن استمرت فالقرص يتدهور.",
+fE2e:"أخطاء End-to-End (سمة 184): {v} — بيانات فسدت داخل مسار القرص.",rE2e:"انسخ احتياطياً وتحقق من سلامة ملفاتك المهمة.",
+fCrc:"أخطاء CRC لواجهة البيانات (سمة 199): {v}.",rCrc:"غالباً كابل SATA تالف أو مرتخٍ — بدّل الكابل أولاً قبل الحكم على القرص.",
+fWearLow:"عمر SSD المتبقي بحسب سمة التآكل: {v}٪ فقط.",rWearLow:"خطّط للاستبدال قريباً وانسخ احتياطياً.",
+fWearMid:"عمر SSD المتبقي بحسب سمة التآكل: {v}٪.",rWearMid:"راقب التآكل شهرياً وابدأ التخطيط للاستبدال.",
+fAttrFailed:"السمة {id} ({name}) سجّلت فشلاً فعلياً (WHEN_FAILED).",rAttrFailed:"عامل القرص كمتعطّل: انسخ احتياطياً واستبدل.",
+fAttrThresh:"السمة {id} ({name}) عند/تحت عتبتها: القيمة {v} والعتبة {t}.",rAttrThresh:"انسخ احتياطياً وخطّط للاستبدال.",
+fNvmeWarn:"تحذير حرج من NVMe (Critical Warning = {v}).",rNvmeWarn:"انسخ احتياطياً فوراً وافحص تفاصيل التحذير في مخرجات smartctl.",
+fWear100:"تآكل NVMe بلغ {v}٪ من العمر المقدّر للمصنّع.",rWear100:"القرص تجاوز عمره التصميمي: انسخ احتياطياً واستبدله.",
+fWear90:"تآكل NVMe ‏{v}٪ — قريب من نهاية العمر المقدّر.",rWear90:"انسخ احتياطياً وخطّط للاستبدال قريباً.",
+fWear80:"تآكل NVMe ‏{v}٪.",rWear80:"ابدأ التخطيط للاستبدال وراقب شهرياً.",
+fWear70:"تآكل NVMe ‏{v}٪.",rWear70:"راقب التآكل دورياً.",
+fSpareLow:"احتياطي NVMe المتاح {v}٪ عند/تحت عتبة الخطر {t}٪.",rSpareLow:"انسخ احتياطياً فوراً واستبدل القرص.",
+fSpareNear:"احتياطي NVMe المتاح {v}٪ يقترب من العتبة {t}٪.",rSpareNear:"انسخ احتياطياً وخطّط للاستبدال.",
+fMedia:"أخطاء سلامة وسائط وبيانات NVMe: {v}.",rMedia:"انسخ احتياطياً فوراً وتحقق من ملفاتك؛ أخطاء الوسائط تعني فقدان بيانات فعلياً محتملاً.",
+fUnsafe:"إطفاءات غير آمنة كثيرة: {v}.",rUnsafe:"افحص استقرار الطاقة وفعّل إطفاءً آمناً؛ الإطفاء المفاجئ يسرّع التآكل.",
+fTempVery:"حرارة خطرة: {v}°C.",rTempVery:"حسّن التبريد فوراً؛ الحرارة العالية تقصّر عمر القرص وتخنق الأداء.",
+fTempHot:"حرارة مرتفعة: {v}°C.",rTempHot:"حسّن تدفق الهواء حول القرص.",
+fTempWarm:"حرارة دافئة: {v}°C.",rTempWarm:"راقبها في الصيف وتحت الحمل.",
+fAgeVery:"عمر تشغيلي طويل جداً: {v} ساعة.",rAgeVery:"حتى لو بدا سليماً، قرص بهذا العمر يستحق نسخاً احتياطياً صارماً وخطة استبدال.",
+fAgeOld:"عمر تشغيلي طويل: {v} ساعة.",rAgeOld:"شدّد النسخ الاحتياطي وراقب السمات الحرجة.",
+errInsufficient:"هذه المخرجات ناقصة: لا جدول سمات SMART ولا سجل صحة NVMe، فلا يمكن الحكم على القرص — الصق مخرجات smartctl -a كاملة (ليس -i أو -H فقط).",
+samplePill:"عيّنة توضيحية",firmware:"البرنامج الثابت",sabCloseLbl:"إغلاق صابونة AI",
+snapSampleOnly:"الأقراص الحالية عيّنات توضيحية فقط — لا تُحفظ في التاريخ الحقيقي. حلّل قرصك الحقيقي أولاً.",
+snapDup:"اللقطة مطابقة لآخر لقطة محفوظة لهذا القرص — لم يُضف تكرار.",
+snapStorageFail:"تعذّر الحفظ في متصفحك (التخزين ممتلئ أو محظور) — لم تُحفظ اللقطة.",
+fileTooBig:"الملف أكبر من 2MB — مخرجات smartctl أصغر من ذلك بكثير؛ تأكد من الملف.",
+hReallocL:"مُعاد تخصيصها",hPendingL:"معلّقة",hWearL:"تآكل",hScoreL:"الصحة",hNoChange:"بلا تغيّر",
+sabName:"صابونة AI",send:"إرسال",sabPh:"اسأل صابونة عن المشروع أو أقراصك…",
+sabHello:"أهلاً! أنا صابونة AI 🔴 أشرح لك استوديو صحة الأقراص وأجيب عن أقراصك المحلّلة من بياناتها الحقيقية، والأسئلة العامة أرسلها لخادم صابونة.",
+sabUnavailable:"عذراً، خادم صابونة غير متاح حالياً. أسئلة المشروع وأقراصك ما زالت تعمل محلياً هنا.",
+sabThinking:"صابونة تفكّر",
+sugg:["ما هذا المشروع؟","كيف أجلب بيانات قرصي؟","ما أسوأ قرص عندي؟","ماذا تعني درجة الصحة؟","هل أحتاج نسخاً احتياطياً؟"]},
+en:{dir:"ltr",langBtn:"العربية",title:"SMART & NVMe Drive Health Studio",
+subtitle:"Paste real smartctl output for an HDD, SSD or NVMe drive (text or JSON) and the browser analyzes it fully locally: a health score out of 100 with every deduction disclosed, critical alerts (reallocated/pending sectors, NVMe wear, low spare, temperature), drive comparison, and historical snapshots that expose degradation over time. Your drive data never leaves your device.",
+credit:"المبرمج مرتضى / Programmer Mortada",contact:"Contact",
+sample:"Load illustrative samples",exportJson:"Export JSON",exportCsv:"Export CSV",print:"Print report",
+dashTitle:"Dashboard",dashHint:"Real indicators computed from the drives you analyzed just now — updated instantly as you add or remove drives.",
+kDrives:"Drives analyzed",kWorst:"Worst health score",kCritical:"Critical alerts",kTemp:"Average temp °C",kCap:"Total capacity TB",kHours:"Total power-on hours",
+chartCap:"Health score per drive (green ≥90, amber 60–89, red <60) — exact values are in the drive cards below.",
+chartEmpty:"No drives yet — paste smartctl output or load the illustrative samples to see the chart.",
+inputTitle:"Enter real drive data",
+how:"How to get the data? Install <code>smartmontools</code>, then run: Linux <code>sudo smartctl -a /dev/sda</code> or <code>sudo smartctl -a /dev/nvme0</code> · Windows (admin) <code>smartctl -a C:</code> · macOS <code>sudo smartctl -a /dev/disk0</code>. JSON works too: <code>smartctl -j -a /dev/sda</code>. Copy the full output and paste it here, or upload a .txt/.json file. Analysis is 100% local.",
+pasteLbl:"smartctl output (text or JSON) — one drive at a time",
+analyze:"Analyze drive",upload:"Upload file(s)",snapshot:"Save historical snapshot",clear:"Clear drives",
+drivesTitle:"Analyzed drives & results",drivesHint:"Each card: health score, disclosed deductions, findings with practical recommendations, and the full SMART attribute table exactly as the drive reported it.",
+compareTitle:"Drive comparison",compareHint:"Sorted worst-health first, so you know which drive to back up or replace first.",
+historyTitle:"Historical snapshots (on your device)",historyHint:"Save a snapshot today and compare weeks later: growth in reallocated sectors or NVMe wear between snapshots is real degradation. Stored only in your browser.",
+clearHist:"Clear snapshots",methodTitle:"Scoring method — full transparency",
+method:"The score starts at 100 and only disclosed points are deducted, each shown on the drive card: SMART self-assessment FAILED −60 (score capped at 20), reallocated sectors (5) up to −40, pending (197)/uncorrectable (198) up to −35, reported uncorrectable (187) up to −25, spin retry (10)/end-to-end (184) up to −20, command timeouts (188) up to −15, CRC errors (199) −5, SSD life left 40% or less −12 and 20% or less −25, an attribute that actually failed −20 or at/below its threshold −15 (may stack with its raw deduction), NVMe critical warning −30, NVMe wear 70%+ −8, 80%+ −15, 90%+ −25, 100% −40, NVMe spare at threshold −30 and near it −15, NVMe media errors up to −25, unsafe shutdowns 100+ −5, temperature 50°C+ −4, 56°C+ −8, above 65°C −15, age 40k+ hours −5 and 60k+ −10. Listed deductions can exceed the final score because of the FAILED cap at 20 and the zero floor. The score is guidance from the drive's own data, not a guaranteed failure prediction — any critical alert means: back up now. “Life left” is the manufacturer's estimate (100 − Percentage Used).",
+emptyDrives:"No drives analyzed yet. Paste smartctl output above and press “Analyze drive”, or load the illustrative samples to try the tool instantly.",
+emptyCompare:"Add at least one drive to see the comparison.",
+emptyHistory:"No snapshots saved yet. Analyze a drive, then press “Save historical snapshot”.",
+health:"Health",grade:"Grade",statusGood:"Healthy",statusWatch:"Watch",statusCritical:"Critical — back up now",
+model:"Model",serial:"Serial",type:"Type",capacity:"Capacity",temp:"Temperature",powerHours:"Power-on hours",
+powerCycles:"Power cycles",overall:"Self-assessment",ageYears:"Operating age (years)",written:"Written TB",read:"Read TB",
+lifeLeft:"Life left (vendor estimate)",wear:"Wear used",spare:"Available spare",remove:"Remove",
+noFindings:"No deductions: every critical indicator is clean in this data.",
+deduction:"deduction",points:"pts",
+attrTable:"SMART attributes as reported",aId:"ID",aName:"Attribute",aVal:"Value",aWorst:"Worst",aThresh:"Thresh",aRaw:"Raw",aFail:"Failed",
+cDrive:"Drive",cScore:"Health",cStatus:"Status",cTemp:"Temp",cHours:"Hours",cCap:"Capacity TB",cFindings:"Alerts",
+hWhen:"When",hDrive:"Drive",hScore:"Health",hRealloc:"Reallocated",hPending:"Pending",hWear:"NVMe wear %",hDelta:"Change vs previous snapshot",
+parseOk:"Drive analyzed and added to the dashboard.",parseDup:"This drive (same serial) already exists — its data was updated with the new reading.",
+errEmpty:"Paste smartctl output first.",errJson:"Invalid JSON — make sure you copied the full smartctl -j output.",
+errJsonShape:"Valid JSON, but not recognizable smartctl output (no model, attributes or NVMe log).",
+errUnrecognized:"I could not recognize this data: no model, SMART attribute table or NVMe fields. Paste the full smartctl -a output.",
+sampleLoaded:"Loaded 3 illustrative samples (healthy NVMe, degrading HDD, worn SSD) — replace them with your real drive data.",
+sampleAlready:"Samples are already loaded.",cleared:"Drives cleared from the dashboard (historical snapshots kept).",
+snapSaved:"Historical snapshot of the current drives saved on your device.",snapNone:"Analyze a drive first, then save a snapshot.",
+histCleared:"Historical snapshots cleared.",fileDone:"Uploaded files processed.",exportNone:"No drives to export yet.",
+logStart:"Studio ready — waiting for real drive data.",
+fOverall:"The drive's own SMART self-assessment FAILED.",rOverall:"Back up immediately and replace the drive; never trust it with the only copy of anything.",
+fRealloc:"Reallocated sectors (attr 5): {v} bad sectors moved to the drive's spare area.",rRealloc:"Back up now and watch the number: any growth means active degradation and near replacement.",
+fPending:"Pending sectors (attr 197): {v} unreadable sectors awaiting reallocation.",rPending:"Back up immediately; pending sectors are among the strongest near-failure signals.",
+fUncorrect:"Offline uncorrectable sectors (attr 198): {v}.",rUncorrect:"Back up immediately and plan replacement.",
+fReported:"Reported uncorrectable errors (attr 187): {v}.",rReported:"Watch for growth and keep regular backups.",
+fSpin:"Spin retry attempts (attr 10): {v}.",rSpin:"Possible motor/power problem — back up and check the power supply.",
+fTimeout:"Command timeouts (attr 188): {v}.",rTimeout:"Check cable and power; if they persist, the drive is degrading.",
+fE2e:"End-to-end errors (attr 184): {v} — data corrupted inside the drive path.",rE2e:"Back up and verify the integrity of your important files.",
+fCrc:"Data interface CRC errors (attr 199): {v}.",rCrc:"Usually a faulty or loose SATA cable — swap the cable before judging the drive.",
+fWearLow:"SSD life left per wear attribute: only {v}%.",rWearLow:"Plan replacement soon and keep backups current.",
+fWearMid:"SSD life left per wear attribute: {v}%.",rWearMid:"Monitor wear monthly and start planning replacement.",
+fAttrFailed:"Attribute {id} ({name}) recorded an actual failure (WHEN_FAILED).",rAttrFailed:"Treat the drive as failing: back up and replace.",
+fAttrThresh:"Attribute {id} ({name}) is at/below its threshold: value {v}, threshold {t}.",rAttrThresh:"Back up and plan replacement.",
+fNvmeWarn:"NVMe critical warning is set (Critical Warning = {v}).",rNvmeWarn:"Back up immediately and check the warning details in the smartctl output.",
+fWear100:"NVMe wear reached {v}% of the vendor-estimated life.",rWear100:"The drive exceeded its designed life: back up and replace it.",
+fWear90:"NVMe wear {v}% — near the end of estimated life.",rWear90:"Back up and plan replacement soon.",
+fWear80:"NVMe wear {v}%.",rWear80:"Start planning replacement and monitor monthly.",
+fWear70:"NVMe wear {v}%.",rWear70:"Monitor wear periodically.",
+fSpareLow:"NVMe available spare {v}% is at/below the danger threshold {t}%.",rSpareLow:"Back up immediately and replace the drive.",
+fSpareNear:"NVMe available spare {v}% is approaching the threshold {t}%.",rSpareNear:"Back up and plan replacement.",
+fMedia:"NVMe media & data integrity errors: {v}.",rMedia:"Back up immediately and verify your files; media errors can mean real data loss.",
+fUnsafe:"Many unsafe shutdowns: {v}.",rUnsafe:"Check power stability and shut down cleanly; sudden power loss accelerates wear.",
+fTempVery:"Dangerous temperature: {v}°C.",rTempVery:"Improve cooling now; high heat shortens drive life and throttles performance.",
+fTempHot:"High temperature: {v}°C.",rTempHot:"Improve airflow around the drive.",
+fTempWarm:"Warm temperature: {v}°C.",rTempWarm:"Watch it in summer and under load.",
+fAgeVery:"Very long operating age: {v} hours.",rAgeVery:"Even if it looks healthy, a drive this old deserves strict backups and a replacement plan.",
+fAgeOld:"Long operating age: {v} hours.",rAgeOld:"Tighten backups and watch the critical attributes.",
+errInsufficient:"This output is incomplete: no SMART attribute table and no NVMe health log, so the drive cannot be judged — paste the full smartctl -a output (not only -i or -H).",
+samplePill:"SAMPLE",firmware:"Firmware",sabCloseLbl:"Close Sabouna AI",
+snapSampleOnly:"Current drives are illustrative samples only — they are not saved into real history. Analyze your real drive first.",
+snapDup:"Snapshot is identical to the last saved one for this drive — no duplicate added.",
+snapStorageFail:"Could not save in your browser (storage full or blocked) — snapshot not saved.",
+fileTooBig:"File is larger than 2MB — smartctl output is far smaller; check the file.",
+hReallocL:"Realloc",hPendingL:"Pending",hWearL:"Wear",hScoreL:"Score",hNoChange:"no change",
+sabName:"Sabouna AI",send:"Send",sabPh:"Ask Sabouna about the project or your drives…",
+sabHello:"Hi! I'm Sabouna AI 🔴 I explain this drive health studio and answer about your analyzed drives from their real data; general questions go to the Sabouna server.",
+sabUnavailable:"Sorry, the Sabouna server is currently unavailable. Project and drive questions still work locally here.",
+sabThinking:"Sabouna is thinking",
+sugg:["What is this project?","How do I get my drive data?","What is my worst drive?","What does the health score mean?","Do I need a backup?"]}};
+var FINDING_KEYS={"overall-failed":["fOverall","rOverall"],"reallocated":["fRealloc","rRealloc"],"pending":["fPending","rPending"],
+"uncorrectable":["fUncorrect","rUncorrect"],"reported-uncorrect":["fReported","rReported"],"spin-retry":["fSpin","rSpin"],
+"command-timeout":["fTimeout","rTimeout"],"end-to-end":["fE2e","rE2e"],"crc-errors":["fCrc","rCrc"],
+"ssd-wear-low":["fWearLow","rWearLow"],"ssd-wear-mid":["fWearMid","rWearMid"],"attr-failed":["fAttrFailed","rAttrFailed"],
+"attr-below-thresh":["fAttrThresh","rAttrThresh"],"nvme-critical-warning":["fNvmeWarn","rNvmeWarn"],
+"wear-100":["fWear100","rWear100"],"wear-90":["fWear90","rWear90"],"wear-80":["fWear80","rWear80"],"wear-70":["fWear70","rWear70"],
+"spare-low":["fSpareLow","rSpareLow"],"spare-near":["fSpareNear","rSpareNear"],"media-errors":["fMedia","rMedia"],
+"unsafe-shutdowns":["fUnsafe","rUnsafe"],"temp-very-hot":["fTempVery","rTempVery"],"temp-hot":["fTempHot","rTempHot"],
+"temp-warm":["fTempWarm","rTempWarm"],"age-very-old":["fAgeVery","rAgeVery"],"age-old":["fAgeOld","rAgeOld"]};
+
+var SAMPLES=[
+"smartctl 7.4 2023-08-01 r5530 [x86_64-linux-6.8.0] (local build)\n=== START OF INFORMATION SECTION ===\nModel Number:                       Samsung SSD 990 PRO 1TB\nSerial Number:                      S7KHNJ0X123456A\nFirmware Version:                   4B2QJXD7\nTotal NVM Capacity:                 1,000,204,886,016 [1.00 TB]\n=== START OF SMART DATA SECTION ===\nSMART overall-health self-assessment test result: PASSED\nSMART/Health Information (NVMe Log 0x02)\nCritical Warning:                   0x00\nTemperature:                        41 Celsius\nAvailable Spare:                    100%\nAvailable Spare Threshold:          10%\nPercentage Used:                    12%\nData Units Read:                    18,442,310 [9.44 TB]\nData Units Written:                 12,905,664 [6.60 TB]\nPower Cycles:                       842\nPower On Hours:                     3,214\nUnsafe Shutdowns:                   37\nMedia and Data Integrity Errors:    0\nError Information Log Entries:      0",
+"smartctl 7.4 2023-08-01 r5530 [x86_64-linux-6.8.0] (local build)\n=== START OF INFORMATION SECTION ===\nDevice Model:     WDC WD20EZRZ-00Z5HB0\nSerial Number:    WD-WCC4M1234567\nFirmware Version: 80.00A80\nUser Capacity:    2,000,398,934,016 bytes [2.00 TB]\n=== START OF READ SMART DATA SECTION ===\nSMART overall-health self-assessment test result: PASSED\nID# ATTRIBUTE_NAME          FLAG     VALUE WORST THRESH TYPE      UPDATED  WHEN_FAILED RAW_VALUE\n  1 Raw_Read_Error_Rate     0x002f   200   200   051    Pre-fail  Always       -       0\n  3 Spin_Up_Time            0x0027   179   171   021    Pre-fail  Always       -       4525\n  5 Reallocated_Sector_Ct   0x0033   197   197   140    Pre-fail  Always       -       24\n  9 Power_On_Hours          0x0032   038   038   000    Old_age   Always       -       45612\n 12 Power_Cycle_Count       0x0032   099   099   000    Old_age   Always       -       3120\n194 Temperature_Celsius     0x0022   112   099   000    Old_age   Always       -       38\n197 Current_Pending_Sector  0x0032   200   200   000    Old_age   Always       -       8\n198 Offline_Uncorrectable   0x0030   200   200   000    Old_age   Offline      -       3\n199 UDMA_CRC_Error_Count    0x0032   200   200   000    Old_age   Always       -       0",
+"smartctl 7.4 2023-08-01 r5530 [x86_64-linux-6.8.0] (local build)\n=== START OF INFORMATION SECTION ===\nDevice Model:     KINGSTON SA400S37480G\nSerial Number:    50026B7781234567\nFirmware Version: SBFKB1E1\nUser Capacity:    480,103,981,056 bytes [480 GB]\n=== START OF READ SMART DATA SECTION ===\nSMART overall-health self-assessment test result: PASSED\nID# ATTRIBUTE_NAME          FLAG     VALUE WORST THRESH TYPE      UPDATED  WHEN_FAILED RAW_VALUE\n  5 Reallocated_Sector_Ct   0x0033   100   100   010    Pre-fail  Always       -       0\n  9 Power_On_Hours          0x0032   096   096   000    Old_age   Always       -       28940\n 12 Power_Cycle_Count       0x0032   100   100   000    Old_age   Always       -       1905\n177 Wear_Leveling_Count     0x0013   032   032   000    Pre-fail  Always       -       812\n194 Temperature_Celsius     0x0022   061   052   000    Old_age   Always       -       52\n199 UDMA_CRC_Error_Count    0x0032   100   100   000    Old_age   Always       -       14"];
+</script>
+
+<script>
+"use strict";
+var lang="ar"; try{ var savedLang=localStorage.getItem("smart-health-lang"); if(savedLang==="ar"||savedLang==="en") lang=savedLang; }catch(e){}
+var drives=[]; /* {d,score,derived,sample} */
+var events=[];
+function T(k){ return (I18N[lang]&&I18N[lang][k])||I18N.en[k]||k; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function fmt(n,d){ if(n==null||!isFinite(n)) return "—"; return Number(n).toLocaleString(lang==="ar"?"ar-EG":"en-US",{maximumFractionDigits:d==null?0:d,minimumFractionDigits:0}); }
+function $(id){ return document.getElementById(id); }
+function log(msg){ events.unshift({t:new Date(),msg:msg}); events=events.slice(0,30); renderLog(); }
+function renderLog(){ $("eventLog").innerHTML=events.map(function(e){
+  return "<div><b>"+esc(e.t.toLocaleTimeString(lang==="ar"?"ar-EG":"en-US"))+"</b> "+esc(e.msg)+"</div>";}).join(""); }
+function fill(template,detail){ return template.replace(/\{(\w+)\}/g,function(_,k){
+  var v=detail?detail[k]:null; if(v==null) return "—";
+  return (typeof v==="number"&&isFinite(v))?fmt(v):String(v); }); }
+function statusPill(st){ return '<span class="pill '+st+'">'+esc(T(st==="good"?"statusGood":st==="watch"?"statusWatch":"statusCritical"))+"</span>"; }
+function scoreColor(s){ return s>=90?"var(--good)":s>=60?"var(--warn)":"var(--bad)"; }
+
+function addDrive(d,sample){
+  var entry={d:d,score:scoreDrive(d),derived:derived(d),sample:!!sample};
+  if(d.serial){
+    var idx=drives.findIndex(function(e){return e.d.serial&&e.d.serial.toLowerCase()===d.serial.toLowerCase();});
+    if(idx>=0){ drives[idx]=entry; return "updated"; }
+  }
+  drives.push(entry); return "added";
+}
+function render(){
+  document.documentElement.lang=lang; document.documentElement.dir=T("dir");
+  document.querySelectorAll("[data-i18n]").forEach(function(el){ el.textContent=T(el.getAttribute("data-i18n")); });
+  $("langBtn").textContent=T("langBtn"); $("sampleBtn").textContent=T("sample");
+  $("exportJsonBtn").textContent=T("exportJson"); $("exportCsvBtn").textContent=T("exportCsv");
+  $("printBtn").textContent=T("print"); $("howHint").innerHTML=T("how");
+  $("analyzeBtn").textContent=T("analyze"); $("fileLbl").textContent=T("upload");
+  $("snapshotBtn").textContent=T("snapshot"); $("clearBtn").textContent=T("clear");
+  $("clearHistBtn").textContent=T("clearHist"); $("methodBody").textContent=T("method");
+  $("sabSend").textContent=T("send"); $("sabInput").placeholder=T("sabPh");
+  $("sabInput").setAttribute("aria-label",T("sabPh"));
+  $("sabClose").setAttribute("aria-label",T("sabCloseLbl"));
+  renderDash(); renderDrives(); renderCompare(); renderHistory(); renderLog(); renderSugg();
+}
+function renderDash(){
+  var crit=drives.reduce(function(s,e){return s+e.score.findings.filter(function(f){return f.sev==="critical";}).length;},0);
+  var temps=drives.map(function(e){return e.d.tempC;}).filter(function(v){return v!=null;});
+  var caps=drives.map(function(e){return e.derived.capacityGB;}).filter(function(v){return v!=null;});
+  var hours=drives.map(function(e){return e.d.powerHours;}).filter(function(v){return v!=null;});
+  var worst=drives.length?Math.min.apply(null,drives.map(function(e){return e.score.score;})):null;
+  var avgTemp=temps.length?temps.reduce(function(a,b){return a+b;},0)/temps.length:null;
+  function sumKnown(vals,div,dec){
+    if(!vals.length) return "—";
+    var total=vals.reduce(function(a,b){return a+b;},0)/(div||1);
+    return fmt(total,dec)+(vals.length<drives.length?" +":"");
+  }
+  var kpis=[
+    {l:T("kDrives"),v:drives.length?fmt(drives.length):"—"},
+    {l:T("kWorst"),v:worst==null?"—":fmt(worst)+" / 100",p:worst},
+    {l:T("kCritical"),v:drives.length?fmt(crit):"—"},
+    {l:T("kTemp"),v:avgTemp==null?"—":fmt(avgTemp,1),p:avgTemp==null?null:Math.max(0,Math.min(100,avgTemp/80*100))},
+    {l:T("kCap"),v:drives.length?sumKnown(caps,1000,2):"—"},
+    {l:T("kHours"),v:drives.length?sumKnown(hours,1,0):"—"}];
+  $("kpis").innerHTML=kpis.map(function(k){
+    return '<div class="kpi"><div class="v">'+esc(k.v)+'</div><div class="l">'+esc(k.l)+'</div>'+
+      (k.p==null?"":'<div class="bar"><i data-w="'+k.p+'"></i></div>')+"</div>";}).join("");
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){
+    document.querySelectorAll(".kpi .bar i").forEach(function(i){ i.style.width=i.getAttribute("data-w")+"%"; }); }); });
+  $("chartCap").textContent=drives.length?T("chartCap"):T("chartEmpty");
+  $("healthChart").setAttribute("aria-label",drives.length?
+    drives.map(function(e){return e.d.model+": "+e.score.score+"/100";}).join(" · "):T("chartEmpty"));
+  drawChart(true);
+}
+var chartAnim=null;
+function drawChart(animate){
+  var cv=$("healthChart"),ctx=cv.getContext("2d"); if(!ctx) return;
+  var cssW=cv.clientWidth||1000, cssH=200, dpr=window.devicePixelRatio||1;
+  if(cv.width!==Math.round(cssW*dpr)||cv.height!==Math.round(cssH*dpr)){
+    cv.width=Math.round(cssW*dpr); cv.height=Math.round(cssH*dpr);
+  }
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  var W=cssW,H=cssH;
+  var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function paint(ease){
+    ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle="rgba(120,160,255,.25)"; ctx.fillStyle="rgba(159,176,216,.9)"; ctx.font="12px sans-serif"; ctx.textAlign="left";
+    [0,25,50,75,100].forEach(function(g){ var y=H-28-(H-56)*g/100;
+      ctx.beginPath(); ctx.moveTo(36,y); ctx.lineTo(W-10,y); ctx.stroke(); ctx.fillText(String(g),8,y+4); });
+    if(!drives.length) return;
+    var slot=(W-56)/drives.length, bw=Math.min(110,Math.max(14,slot*0.55));
+    drives.forEach(function(e,i){
+      var x=42+i*slot+(slot-bw)/2, h=Math.max(e.score.score>0?3:0,(H-56)*e.score.score/100*ease), y=H-28-h;
+      var grad=ctx.createLinearGradient(0,y,0,H-28);
+      var col=e.score.score>=90?"#3ddc97":e.score.score>=60?"#ffb648":"#ff5d73";
+      grad.addColorStop(0,col); grad.addColorStop(1,"rgba(124,108,255,.55)");
+      ctx.fillStyle=grad; ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(x,y,bw,h,7); else ctx.rect(x,y,bw,h);
+      ctx.fill();
+      ctx.fillStyle="#eaf0ff"; ctx.font="bold 14px sans-serif"; ctx.textAlign="center";
+      ctx.fillText(String(e.score.score),x+bw/2,Math.max(15,y-7));
+      ctx.fillStyle="rgba(159,176,216,.95)"; ctx.font="11px sans-serif";
+      var maxChars=Math.max(4,Math.floor(slot/6.5));
+      var name=e.d.model.length>maxChars?e.d.model.slice(0,maxChars-1)+"…":e.d.model;
+      ctx.fillText(name,x+bw/2,H-9); ctx.textAlign="left";
+    });
+  }
+  if(chartAnim) cancelAnimationFrame(chartAnim);
+  if(!animate||reduced||!drives.length){ paint(1); return; }
+  var start=performance.now();
+  function frame(now){
+    var p=Math.min(1,(now-start)/750);
+    paint(1-Math.pow(1-p,3));
+    if(p<1) chartAnim=requestAnimationFrame(frame);
+  }
+  chartAnim=requestAnimationFrame(frame);
+}
+function spec(label,value){ return value==null||value===""?"":'<tr><th scope="row">'+esc(label)+'</th><td class="mono">'+esc(value)+"</td></tr>"; }
+function renderDrives(){
+  var box=$("driveList");
+  if(!drives.length){ box.innerHTML='<div class="empty">'+esc(T("emptyDrives"))+"</div>"; return; }
+  box.innerHTML=drives.map(function(e,i){
+    var d=e.d,s=e.score,der=e.derived;
+    var findings=s.findings.length?s.findings.map(function(f){
+      var keys=FINDING_KEYS[f.code]||["fOverall","rOverall"];
+      return '<div class="finding '+f.sev+'"><b>−'+fmt(f.pts)+" "+esc(T("points"))+"</b> · "+
+        esc(fill(T(keys[0]),f.detail))+"<small>"+esc(T(keys[1]))+"</small></div>";
+    }).join(""):'<div class="finding good">'+esc(T("noFindings"))+"</div>";
+    var attrs=d.attrs.length?'<div class="tblwrap"><table><thead><tr><th>'+esc(T("aId"))+"</th><th>"+esc(T("aName"))+
+      "</th><th>"+esc(T("aVal"))+"</th><th>"+esc(T("aWorst"))+"</th><th>"+esc(T("aThresh"))+"</th><th>"+esc(T("aRaw"))+
+      "</th><th>"+esc(T("aFail"))+"</th></tr></thead><tbody>"+
+      d.attrs.map(function(a){ return "<tr><td>"+esc(a.id)+'</td><td class="mono">'+esc(a.name)+"</td><td>"+fmt(a.value)+
+        "</td><td>"+fmt(a.worst)+"</td><td>"+fmt(a.thresh)+'</td><td class="mono">'+esc(a.rawStr)+"</td><td>"+
+        esc(a.whenFailed||"-")+"</td></tr>";}).join("")+"</tbody></table></div>":"";
+    var specs="<table><tbody>"+
+      spec(T("model"),d.model)+spec(T("serial"),d.serial)+spec(T("firmware"),d.firmware)+spec(T("type"),d.type)+
+      spec(T("capacity"),der.capacityGB==null?null:fmt(der.capacityGB,1)+" GB")+
+      spec(T("overall"),d.overall)+
+      spec(T("temp"),d.tempC==null?null:fmt(d.tempC)+" °C")+
+      spec(T("powerHours"),d.powerHours==null?null:fmt(d.powerHours))+
+      spec(T("ageYears"),der.ageYears==null?null:fmt(der.ageYears,1))+
+      spec(T("powerCycles"),d.powerCycles==null?null:fmt(d.powerCycles))+
+      (d.nvme?spec(T("wear"),d.nvme.percentageUsed==null?null:fmt(d.nvme.percentageUsed)+" %")+
+              spec(T("lifeLeft"),der.lifeLeftPct==null?null:fmt(der.lifeLeftPct)+" %")+
+              spec(T("spare"),d.nvme.availableSpare==null?null:fmt(d.nvme.availableSpare)+" %")+
+              spec(T("written"),der.writtenTB==null?null:fmt(der.writtenTB,2))+
+              spec(T("read"),der.readTB==null?null:fmt(der.readTB,2)):"")+
+      "</tbody></table>";
+    return '<article class="drive"><h3>'+esc(d.model)+(e.sample?' <span class="pill info">'+esc(T("samplePill"))+'</span>':"")+"</h3>"+
+      '<div class="row" style="margin-top:6px"><b style="font-size:1.5em;color:'+scoreColor(s.score)+'">'+
+      esc(T("health"))+" "+fmt(s.score)+" / 100</b><span>"+esc(T("grade"))+" "+s.grade+"</span>"+statusPill(s.status)+
+      '<button class="btn danger small" data-remove="'+i+'" type="button">'+esc(T("remove"))+"</button></div>"+
+      '<div class="gauge"><i data-w="'+s.score+'" style="background:'+scoreColor(s.score)+'"></i></div>'+
+      findings+'<div class="grid2"><div>'+specs+"</div><div>"+(attrs?'<div class="hint"><b>'+esc(T("attrTable"))+"</b></div>"+attrs:"")+"</div></div></article>";
+  }).join("");
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){
+    box.querySelectorAll(".gauge i").forEach(function(g){ g.style.width=g.getAttribute("data-w")+"%"; }); }); });
+  box.querySelectorAll("[data-remove]").forEach(function(b){ b.addEventListener("click",function(){
+    var removed=drives.splice(+b.getAttribute("data-remove"),1)[0];
+    log((lang==="ar"?"حُذف القرص: ":"Removed drive: ")+removed.d.model); render(); }); });
+}
+function renderCompare(){
+  var box=$("compareOut");
+  if(!drives.length){ box.innerHTML='<div class="empty">'+esc(T("emptyCompare"))+"</div>"; return; }
+  var sorted=drives.slice().sort(function(a,b){return a.score.score-b.score.score;});
+  box.innerHTML="<table><thead><tr><th scope=\"col\">"+esc(T("cDrive"))+"</th><th>"+esc(T("cScore"))+"</th><th>"+esc(T("cStatus"))+
+    "</th><th>"+esc(T("cTemp"))+"</th><th>"+esc(T("cHours"))+"</th><th>"+esc(T("cCap"))+"</th><th>"+esc(T("cFindings"))+
+    "</th></tr></thead><tbody>"+sorted.map(function(e){
+      return "<tr><td>"+esc(e.d.model)+(e.sample?' <span class="pill info">'+esc(T("samplePill"))+"</span>":"")+'<br><small class="mono">'+esc(e.d.serial||"")+"</small></td><td><b>"+
+        fmt(e.score.score)+"</b> ("+e.score.grade+")</td><td>"+statusPill(e.score.status)+"</td><td>"+
+        (e.d.tempC==null?"—":fmt(e.d.tempC)+" °C")+"</td><td>"+fmt(e.d.powerHours)+"</td><td>"+
+        (e.derived.capacityGB==null?"—":fmt(e.derived.capacityGB/1000,2))+"</td><td>"+
+        fmt(e.score.findings.filter(function(f){return f.sev==="critical";}).length)+" / "+fmt(e.score.findings.length)+
+        "</td></tr>";}).join("")+"</tbody></table>";
+}
+function loadHistory(){
+  try{ var h=JSON.parse(localStorage.getItem("smart-health-history")||"[]");
+    if(!Array.isArray(h)) return [];
+    return h.filter(function(x){ return x&&typeof x==="object"&&x.serial&&x.model&&!isNaN(new Date(x.when)); });
+  }catch(e){ return []; }
+}
+function saveHistory(h){
+  try{ localStorage.setItem("smart-health-history",JSON.stringify(h.slice(-200))); return true; }
+  catch(e){ return false; }
+}
+function snapshotOf(e){
+  function attr(id){ var a=e.d.attrs.filter(function(x){return x.id===id;})[0]; return a?a.raw:null; }
+  return {when:new Date().toISOString(),serial:e.d.serial||e.d.model,model:e.d.model,score:e.score.score,
+    realloc:attr(5),pending:attr(197),wear:e.d.nvme?e.d.nvme.percentageUsed:null,tempC:e.d.tempC,powerHours:e.d.powerHours};
+}
+function renderHistory(){
+  var h=loadHistory(),box=$("historyOut");
+  if(!h.length){ box.innerHTML='<div class="empty">'+esc(T("emptyHistory"))+"</div>"; return; }
+  var rows=h.slice().reverse().map(function(snap,i,arr){
+    var prev=null;
+    for(var j=i+1;j<arr.length;j++) if(arr[j].serial===snap.serial){ prev=arr[j]; break; }
+    var delta="—";
+    if(prev){ var parts=[];
+      function diff(label,a,b,suffix){
+        if(a==null&&b==null) return;
+        if(a==null||b==null){ parts.push(label+" "+(a==null?"—":a)+"→"+(b==null?"—":b)+(suffix||"")); return; }
+        if(a!==b) parts.push(label+" "+(b-a>0?"+":"")+(b-a)+(suffix||""));
+      }
+      diff(T("hReallocL"),prev.realloc,snap.realloc);
+      diff(T("hPendingL"),prev.pending,snap.pending);
+      diff(T("hWearL"),prev.wear,snap.wear,"%");
+      diff(T("hScoreL"),prev.score,snap.score);
+      delta=parts.length?parts.join(" · "):T("hNoChange");
+    }
+    return "<tr><td>"+esc(new Date(snap.when).toLocaleString(lang==="ar"?"ar-EG":"en-US"))+"</td><td>"+esc(snap.model)+
+      "</td><td><b>"+fmt(snap.score)+"</b></td><td>"+fmt(snap.realloc)+"</td><td>"+fmt(snap.pending)+"</td><td>"+
+      (snap.wear==null?"—":fmt(snap.wear))+'</td><td class="mono">'+esc(delta)+"</td></tr>";
+  }).join("");
+  box.innerHTML="<table><thead><tr><th scope=\"col\">"+esc(T("hWhen"))+"</th><th>"+esc(T("hDrive"))+"</th><th>"+esc(T("hScore"))+
+    "</th><th>"+esc(T("hRealloc"))+"</th><th>"+esc(T("hPending"))+"</th><th>"+esc(T("hWear"))+"</th><th>"+
+    esc(T("hDelta"))+"</th></tr></thead><tbody>"+rows+"</tbody></table>";
+}
+function showParseMsg(msg,ok){ $("parseMsg").innerHTML='<div class="finding '+(ok?"good":"critical")+'">'+esc(msg)+"</div>"; }
+function analyzeText(text,sample){
+  var res=parseSmartInput(text);
+  if(res.error){ var map={empty:"errEmpty","json-parse":"errJson","json-shape":"errJsonShape",unrecognized:"errUnrecognized",insufficient:"errInsufficient"};
+    showParseMsg(T(map[res.error]||"errUnrecognized"),false); log(T(map[res.error]||"errUnrecognized")); return false; }
+  var how=addDrive(res.drive,sample);
+  showParseMsg(T(how==="updated"?"parseDup":"parseOk")+" "+res.drive.model,true);
+  log((lang==="ar"?"حُلّل: ":"Analyzed: ")+res.drive.model+" — "+res.drive.type+" — "+T("health")+" "+
+      drives.filter(function(e){return e.d===res.drive;})[0].score.score+"/100");
+  render(); return true;
+}
+function download(name,content,type){
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([content],{type:type})); a.download=name; a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+}
+$("analyzeBtn").addEventListener("click",function(){ analyzeText($("smartText").value,false); });
+$("sampleBtn").addEventListener("click",function(){
+  var added=0;
+  SAMPLES.forEach(function(s){ var r=parseSmartInput(s);
+    if(r.drive&&!drives.some(function(e){return e.d.serial===r.drive.serial;})){ addDrive(r.drive,true); added++; } });
+  if(!added){ showParseMsg(T("sampleAlready"),true); return; }
+  showParseMsg(T("sampleLoaded"),true); log(T("sampleLoaded")); render();
+});
+var uploadGen=0;
+$("clearBtn").addEventListener("click",function(){ uploadGen++; drives=[]; showParseMsg(T("cleared"),true); log(T("cleared")); render(); });
+$("snapshotBtn").addEventListener("click",function(){
+  var real=drives.filter(function(e){return !e.sample;});
+  if(!drives.length){ showParseMsg(T("snapNone"),false); return; }
+  if(!real.length){ showParseMsg(T("snapSampleOnly"),false); log(T("snapSampleOnly")); return; }
+  var h=loadHistory(), added=0;
+  real.forEach(function(e){
+    var snap=snapshotOf(e);
+    var last=null;
+    for(var i=h.length-1;i>=0;i--) if(h[i].serial===snap.serial){ last=h[i]; break; }
+    if(last&&last.score===snap.score&&last.realloc===snap.realloc&&last.pending===snap.pending&&last.wear===snap.wear) return;
+    h.push(snap); added++;
+  });
+  if(!added){ showParseMsg(T("snapDup"),true); return; }
+  if(!saveHistory(h)){ showParseMsg(T("snapStorageFail"),false); log(T("snapStorageFail")); return; }
+  showParseMsg(T("snapSaved"),true); log(T("snapSaved")); renderHistory();
+});
+$("clearHistBtn").addEventListener("click",function(){
+  if(!saveHistory([])){ showParseMsg(T("snapStorageFail"),false); return; }
+  log(T("histCleared")); renderHistory(); });
+$("fileInput").addEventListener("change",function(ev){
+  var files=Array.prototype.slice.call(ev.target.files||[]);
+  ev.target.value="";
+  var gen=uploadGen, results=[];
+  function next(i){
+    if(i>=files.length){
+      if(gen!==uploadGen) return;
+      var ok=results.filter(function(r){return r.ok;}).length;
+      showParseMsg(results.map(function(r){return r.name+": "+r.msg;}).join(" · "),ok===results.length);
+      log(T("fileDone")+" ("+ok+"/"+results.length+")"); render(); return;
+    }
+    var f=files[i];
+    if(f.size>2*1024*1024){ results.push({name:f.name,ok:false,msg:T("fileTooBig")}); next(i+1); return; }
+    var r=new FileReader();
+    r.onload=function(){
+      if(gen!==uploadGen){ return; }
+      var res=parseSmartInput(String(r.result||""));
+      if(res.drive){ addDrive(res.drive,false); results.push({name:f.name,ok:true,msg:res.drive.model}); }
+      else{ var map={empty:"errEmpty","json-parse":"errJson","json-shape":"errJsonShape",unrecognized:"errUnrecognized",insufficient:"errInsufficient"};
+        results.push({name:f.name,ok:false,msg:T(map[res.error]||"errUnrecognized")}); }
+      next(i+1);
+    };
+    r.onerror=function(){ results.push({name:f.name,ok:false,msg:T("errUnrecognized")}); next(i+1); };
+    r.readAsText(f);
+  }
+  next(0);
+});
+$("fileLbl").addEventListener("keydown",function(ev){
+  if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); $("fileInput").click(); }
+});
+$("exportJsonBtn").addEventListener("click",function(){
+  if(!drives.length){ showParseMsg(T("exportNone"),false); return; }
+  download("smart-drive-health.json",JSON.stringify({exportedAt:new Date().toISOString(),
+    credit:"المبرمج مرتضى / Programmer Mortada",
+    drives:drives.map(function(e){return {sample:e.sample,drive:e.d,score:e.score,derived:e.derived};})},null,2),"application/json");
+});
+$("exportCsvBtn").addEventListener("click",function(){
+  if(!drives.length){ showParseMsg(T("exportNone"),false); return; }
+  function q(v){ var t=String(v==null?"":v); if(/^[=+\-@\t\r]/.test(t)) t="'"+t;
+    return '"'+t.replace(/"/g,'""')+'"'; }
+  var rows=[["model","serial","type","sample","capacityGB","health","grade","status","tempC","powerHours","criticalFindings"].join(",")];
+  drives.forEach(function(e){ rows.push([q(e.d.model),q(e.d.serial),e.d.type,e.sample?"sample":"real",
+    e.derived.capacityGB==null?"":e.derived.capacityGB.toFixed(1),e.score.score,e.score.grade,e.score.status,
+    e.d.tempC==null?"":e.d.tempC,e.d.powerHours==null?"":e.d.powerHours,
+    e.score.findings.filter(function(f){return f.sev==="critical";}).length].join(",")); });
+  download("smart-drive-health.csv","\uFEFF"+rows.join("\r\n")+"\r\n","text/csv;charset=utf-8");
+});
+$("printBtn").addEventListener("click",function(){
+  if(!drives.length){ showParseMsg(T("exportNone"),false); return; }
+  window.print(); });
+$("langBtn").addEventListener("click",function(){
+  lang=lang==="ar"?"en":"ar"; try{ localStorage.setItem("smart-health-lang",lang); }catch(e){}
+  sabHistory=[]; render(); greetSabouna(true);
+});
+var resizeT=null; window.addEventListener("resize",function(){ clearTimeout(resizeT); resizeT=setTimeout(function(){ drawChart(false); },160); });
+</script>
+
+<script>
+"use strict";
+/* ===== Sabouna AI assistant: local KB + live drive data; general Qs go to Sabouna server ===== */
+var sabHistory=[];
+function sabAdd(text,me){
+  var div=document.createElement("div"); div.className="msg "+(me?"me":"bot"); div.textContent=text;
+  $("sabMsgs").appendChild(div); $("sabMsgs").scrollTop=$("sabMsgs").scrollHeight; return div;
+}
+function greetSabouna(reset){
+  if(reset) $("sabMsgs").innerHTML="";
+  if(!$("sabMsgs").children.length) sabAdd(T("sabHello"),false);
+}
+function renderSugg(){
+  var box=$("sabSugg"); box.innerHTML="";
+  T("sugg").forEach(function(q){ var b=document.createElement("button"); b.type="button"; b.textContent=q;
+    b.addEventListener("click",function(){ askSabouna(q); }); box.appendChild(b); });
+}
+function localAnswer(q){
+  var s=q.toLowerCase(), ar=lang==="ar";
+  function has(){ for(var i=0;i<arguments.length;i++) if(s.indexOf(arguments[i])>=0) return true; return false; }
+  if(has("اسمك","من انت","من أنت","your name","who are you"))
+    return ar?"أنا صابونة AI 🔴 مساعدة المبرمج مرتضى داخل هذا المشروع.":"I am Sabouna AI 🔴, Programmer Mortada's assistant inside this project.";
+  if(has("صنعك","طوّرك","طورك","من صنع","من طوّر","من طور","المبرمج","who made","developer","mortada","مرتضى"))
+    return ar?"صانع هذا المشروع ومطوّره هو المبرمج مرتضى / Programmer Mortada، وأنا صابونة AI مساعدته داخل المشروع."
+             :"This project was made and developed by Programmer Mortada (المبرمج مرتضى), and I am Sabouna AI, his assistant inside the project.";
+  if(has("كيف أستخدم","كيف استخدم","طريقة الاستخدام","how do i use","how to use"))
+    return ar?"1) ثبّت smartmontools. 2) شغّل sudo smartctl -a /dev/sda أو /dev/nvme0 (ويندوز كمسؤول: smartctl -a C:). 3) الصق المخرجات كاملة في صندوق الإدخال واضغط «تحليل القرص». 4) اقرأ الدرجة والخصومات والتوصيات، وكرّر لأقراصك الأخرى، واحفظ لقطة تاريخية لتتبّع التدهور."
+             :"1) Install smartmontools. 2) Run sudo smartctl -a /dev/sda or /dev/nvme0 (Windows admin: smartctl -a C:). 3) Paste the full output into the input box and press “Analyze drive”. 4) Read the score, deductions and recommendations, repeat for other drives, and save a historical snapshot to track degradation.";
+  if(has("ما هذا","شنو هذا","ما المشروع","what is this","about this","this project","this studio","هذا الاستوديو"))
+    return ar?"هذا «استوديو صحة أقراص SMART وNVMe»: تلصق مخرجات smartctl الحقيقية لقرصك فيحسب المتصفح محلياً درجة صحة من 100 بخصومات معلنة، وينبّهك للقطاعات التالفة وتآكل NVMe والحرارة، ويقارن أقراصك ويحفظ لقطات تاريخية على جهازك. بياناتك لا تغادر جهازك."
+             :"This is the SMART & NVMe Drive Health Studio: paste your drive's real smartctl output and the browser locally computes a health score out of 100 with disclosed deductions, flags bad sectors, NVMe wear and temperature, compares your drives and keeps historical snapshots on your device. Your data never leaves your device.";
+  if(has("smartctl","اجلب","أجلب","بيانات قرصي","how do i get","get my","install","ثبّت","ثبت"))
+    return ar?"ثبّت smartmontools ثم شغّل: لينكس sudo smartctl -a /dev/sda أو /dev/nvme0 · ويندوز كمسؤول smartctl -a C: · ماك sudo smartctl -a /dev/disk0. انسخ المخرجات كاملة والصقها في صندوق الإدخال واضغط «تحليل القرص». صيغة JSON بـ smartctl -j تعمل أيضاً."
+             :"Install smartmontools, then run: Linux sudo smartctl -a /dev/sda or /dev/nvme0 · Windows (admin) smartctl -a C: · macOS sudo smartctl -a /dev/disk0. Copy the full output, paste it into the input box and press “Analyze drive”. JSON via smartctl -j also works.";
+  if(has("درجة الصحة","ماذا تعني الدرجة","health score","score mean","خصم","deduction"))
+    return ar?"الدرجة تبدأ 100 وتُخصم نقاط معلنة فقط: فشل SMART ‏−60، قطاعات مُعاد تخصيصها حتى −40، معلّقة/غير قابلة للتصحيح حتى −35، تآكل NVMe ‏90٪+ ‏−25، احتياطي عند العتبة −30، حرارة فوق 65° ‏−15، عمر فوق 60 ألف ساعة −10، CRC ‏−5. كل خصم يظهر في بطاقة القرص مع سببه وتوصيته. هي إرشاد من بيانات القرص نفسه لا تنبؤ مضمون."
+             :"The score starts at 100 with only disclosed deductions: SMART FAILED −60, reallocated sectors up to −40, pending/uncorrectable up to −35, NVMe wear 90%+ −25, spare at threshold −30, temperature above 65°C −15, age above 60k hours −10, CRC −5. Every deduction shows on the drive card with its reason and recommendation. It is guidance from the drive's own data, not a guaranteed prediction.";
+  if(has("أسوأ","اسوأ","worst","أخطر","اخطر")){
+    if(!drives.length) return ar?"لا أقراص محلّلة بعد — الصق مخرجات smartctl أو حمّل العيّنات أولاً.":"No drives analyzed yet — paste smartctl output or load the samples first.";
+    var w=drives.slice().sort(function(a,b){return a.score.score-b.score.score;})[0];
+    var top=w.score.findings.slice().sort(function(a,b){return b.pts-a.pts;})[0];
+    return (ar?"أسوأ قرص عندك الآن: ":"Your worst drive right now: ")+w.d.model+" — "+w.score.score+"/100 ("+
+      T(w.score.status==="good"?"statusGood":w.score.status==="watch"?"statusWatch":"statusCritical")+")"+
+      (w.sample?(ar?" [عيّنة توضيحية]":" [illustrative sample]"):"")+
+      (top?". "+fill(T((FINDING_KEYS[top.code]||["fOverall"])[0]),top.detail):"");
+  }
+  if(has("نسخ","احتياطي","backup","back up")){
+    if(!drives.length) return ar?"حلّل قرصاً أولاً لأحكم من بياناته. والقاعدة العامة: أي قرص بلا نسخة ثانية مخاطرة مهما كانت صحته."
+                                :"Analyze a drive first so I can judge from its data. General rule: any drive without a second copy is a risk whatever its health.";
+    var crit=drives.filter(function(e){return e.score.status==="critical";});
+    if(crit.length) return (ar?"نعم، فوراً! هذه الأقراص حرجة: ":"Yes, immediately! These drives are critical: ")+
+      crit.map(function(e){return e.d.model+" ("+e.score.score+"/100)";}).join(" · ");
+    var watch=drives.filter(function(e){return e.score.status==="watch";});
+    if(watch.length) return (ar?"نعم، بانتظام — هذه الأقراص تحت المراقبة: ":"Yes, regularly — these drives are on watch: ")+
+      watch.map(function(e){return e.d.model+" ("+e.score.score+"/100)";}).join(" · ");
+    return ar?"أقراصك المحلّلة سليمة حالياً، لكن النسخ الاحتياطي المنتظم يبقى واجباً: القرص السليم اليوم قد يتعطل غداً بلا إنذار."
+             :"Your analyzed drives look healthy right now, but regular backups remain essential: a healthy drive today can fail tomorrow without warning.";
+  }
+  if(has("لقطة","snapshot","history","تاريخي","تدهور"))
+    return ar?"بعد تحليل قرصك اضغط «حفظ لقطة تاريخية» فتُحفظ صحته وقطاعاته/تآكله في متصفحك (العيّنات التوضيحية لا تُحفظ). كرّر بعد أسابيع وستظهر المقارنة: نمو القطاعات المُعاد تخصيصها أو التآكل بين لقطتين علامة تدهور حقيقية."
+             :"After analyzing a drive, press “Save historical snapshot” to store its health and sectors/wear in your browser (illustrative samples are not saved). Repeat weeks later and the comparison shows: growth in reallocated sectors or wear between snapshots is real degradation.";
+  if(has("حرارة","temperature","how hot","ساخن"," temp")){
+    if(!drives.length) return ar?"لا أقراص محلّلة بعد.":"No drives analyzed yet.";
+    return drives.map(function(e){ return e.d.model+": "+(e.d.tempC==null?"—":e.d.tempC+" °C"); }).join("\n")+
+      (ar?"\nفوق 50° دافئ، فوق 55° مرتفع، فوق 65° خطر — حسّن التبريد.":"\nAbove 50°C warm, above 55°C high, above 65°C dangerous — improve cooling.");
+  }
+  if(has("كم قرص","how many drives","عدد الأقراص","أقراصي","my drives")){
+    if(!drives.length) return ar?"لا أقراص محلّلة بعد.":"No drives analyzed yet.";
+    return (ar?"عندك ":"You have ")+drives.length+(ar?" قرص/أقراص محلّلة:\n":" analyzed drive(s):\n")+
+      drives.map(function(e){return "• "+e.d.model+" — "+e.score.score+"/100";}).join("\n");
+  }
+  if(has("خصوصية","privacy","private","بياناتي","تغادر"))
+    return ar?"تحليل الأقراص واللقطات محلي 100٪ على جهازك ولا تُرسل لأي خادم. الشيء الوحيد الذي يغادر جهازك هو سؤالك العام لي هنا عندما لا أجد جوابه محلياً، ويذهب لخادم صابونة فقط."
+             :"Drive analysis and snapshots are 100% local on your device and are never sent anywhere. The only thing that leaves your device is a general question to me here when I have no local answer, and it goes only to the Sabouna server.";
+  if(has("أفضل قرص","افضل قرص","best drive")){
+    if(!drives.length) return ar?"لا أقراص محلّلة بعد.":"No drives analyzed yet.";
+    var b=drives.slice().sort(function(a,b2){return b2.score.score-a.score.score;})[0];
+    return (ar?"أفضل قرص عندك الآن: ":"Your best drive right now: ")+b.d.model+" — "+b.score.score+"/100"+
+      (b.sample?(ar?" (عيّنة توضيحية)":" (illustrative sample)"):"");
+  }
+  if(has("صحة قرصي","صحة الأقراص","drive health","how is my drive","كيف هي صحة")){
+    if(!drives.length) return ar?"حلّل قرصاً أولاً: الصق مخرجات smartctl واضغط «تحليل القرص».":"Analyze a drive first: paste smartctl output and press “Analyze drive”.";
+    return drives.map(function(e){ return "• "+e.d.model+" — "+e.score.score+"/100 ("+
+      T(e.score.status==="good"?"statusGood":e.score.status==="watch"?"statusWatch":"statusCritical")+")"+
+      (e.sample?(ar?" [عيّنة]":" [sample]"):""); }).join("\n");
+  }
+  return null;
+}
+async function askSabouna(q){
+  q=String(q||"").trim(); if(!q) return;
+  sabAdd(q,true); $("sabInput").value="";
+  var local=localAnswer(q);
+  if(local){ sabAdd(local,false); return; } /* local drive data never enters the sent history */
+  var thinking=sabAdd(T("sabThinking")+" …",false);
+  try{
+    var ctrl=("AbortController" in window)?new AbortController():null;
+    var timer=ctrl?setTimeout(function(){ctrl.abort();},20000):null;
+    var res=await fetch("https://sabouna-ai-production.up.railway.app/api/assistant/chat",{
+      method:"POST",headers:{"Content-Type":"application/json"},signal:ctrl?ctrl.signal:undefined,
+      body:JSON.stringify({message:q,project:"smart-drive-health-studio",lang:lang,history:sabHistory.slice(-10)})});
+    var data=await res.json().catch(function(){return {};});
+    if(res.ok&&data.reply){ thinking.textContent=data.reply;
+      sabHistory.push({role:"user",content:q},{role:"assistant",content:data.reply}); }
+    else thinking.textContent=data.error||T("sabUnavailable");
+  }catch(e){ thinking.textContent=T("sabUnavailable"); }
+  finally{ if(typeof timer!=="undefined"&&timer) clearTimeout(timer); }
+  $("sabMsgs").scrollTop=$("sabMsgs").scrollHeight;
+}
+function setSab(open){
+  var panel=$("sabPanel");
+  if(open){ panel.classList.remove("hidden","closing"); greetSabouna(false); $("sabInput").focus(); }
+  else{ panel.classList.add("closing");
+    setTimeout(function(){ panel.classList.add("hidden"); panel.classList.remove("closing"); },180);
+    $("sabBtn").focus(); }
+  $("sabBtn").setAttribute("aria-expanded",open?"true":"false");
+}
+$("sabBtn").addEventListener("click",function(){ setSab($("sabPanel").classList.contains("hidden")); });
+$("sabClose").addEventListener("click",function(){ setSab(false); });
+document.addEventListener("keydown",function(ev){
+  if(ev.key==="Escape"&&!$("sabPanel").classList.contains("hidden")) setSab(false); });
+$("sabForm").addEventListener("submit",function(ev){ ev.preventDefault(); askSabouna($("sabInput").value); });
+/* Sabouna ball: eyes follow pointer/touch */
+(function(){
+  var pupils=document.querySelectorAll("#sabBtn .pupil");
+  function move(x,y){
+    var r=$("sabBtn").getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+    var dx=x-cx,dy=y-cy,len=Math.hypot(dx,dy)||1,max=3.4;
+    pupils.forEach(function(p){ p.style.transform="translate("+(dx/len*max)+"px,"+(dy/len*max)+"px)"; });
+  }
+  if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  document.addEventListener("pointermove",function(e){ move(e.clientX,e.clientY); },{passive:true});
+  document.addEventListener("pointerdown",function(e){ move(e.clientX,e.clientY); },{passive:true});
+  document.addEventListener("touchmove",function(e){ if(e.touches[0]) move(e.touches[0].clientX,e.touches[0].clientY); },{passive:true});
+  document.addEventListener("touchstart",function(e){ if(e.touches[0]) move(e.touches[0].clientX,e.touches[0].clientY); },{passive:true});
+})();
+log(T("logStart"));
+render(); greetSabouna(false);
+</script>
+</body>
+</html>
