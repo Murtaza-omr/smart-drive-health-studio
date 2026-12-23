@@ -1,6 +1,6 @@
 # استوديو صحة أقراص SMART وNVMe | SMART & NVMe Drive Health Studio
 
-**المبرمج مرتضى / Programmer Mortada**
+**المطور مرتضى / Developer Mortada**
 
 🔗 المعاينة الحية | Live preview: https://murtaza-omr.github.io/smart-drive-health-studio/
 
@@ -48,4 +48,4 @@ A fully real in-browser tool: paste your HDD/SSD/NVMe drive's real `smartctl` ou
 - Instagram: [@hd34](https://instagram.com/hd34)
 - Phone: [+17633422732](tel:+17633422732) · [+447576061496](tel:+447576061496)
 
-**المبرمج مرتضى / Programmer Mortada**
+**المطور مرتضى / Developer Mortada**

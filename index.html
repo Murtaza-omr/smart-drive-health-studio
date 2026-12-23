@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>استوديو صحة أقراص SMART وNVMe | SMART &amp; NVMe Drive Health Studio — المبرمج مرتضى</title>
-<meta name="description" content="تحليل حقيقي محلي لمخرجات smartctl لأقراص HDD/SSD/NVMe: درجة صحة بخصومات معلنة، تنبيهات حرجة، مقارنة أقراص، لقطات تاريخية. Real local smartctl analysis by Programmer Mortada.">
+<title>استوديو صحة أقراص SMART وNVMe | SMART &amp; NVMe Drive Health Studio — المطور مرتضى</title>
+<meta name="description" content="تحليل حقيقي محلي لمخرجات smartctl لأقراص HDD/SSD/NVMe: درجة صحة بخصومات معلنة، تنبيهات حرجة، مقارنة أقراص، لقطات تاريخية. Real local smartctl analysis by Developer Mortada.">
 <style>
 :root{--bg:#070b16;--panel:rgba(20,28,48,.72);--panel2:rgba(28,38,64,.55);--line:rgba(120,160,255,.22);
 --txt:#eaf0ff;--mut:#9fb0d8;--acc:#38e1c6;--acc2:#7c6cff;--warn:#ffb648;--bad:#ff5d73;--good:#3ddc97;
@@ -125,7 +125,7 @@ body{background:#fff;color:#111}.card,.hero,.kpi,.drive,.finding{background:#fff
 <header class="hero">
   <h1 data-i18n="title">استوديو صحة أقراص SMART وNVMe</h1>
   <div class="sub" data-i18n="subtitle"></div>
-  <div class="credit" data-i18n="credit">المبرمج مرتضى / Programmer Mortada</div>
+  <div class="credit" data-i18n="credit">المطور مرتضى / Developer Mortada</div>
   <div class="row">
     <button class="btn primary" id="langBtn" type="button"></button>
     <button class="btn" id="sampleBtn" type="button"></button>
@@ -184,7 +184,7 @@ body{background:#fff;color:#111}.card,.hero,.kpi,.drive,.finding{background:#fff
 </section>
 
 <footer class="contact">
-  <div><b data-i18n="credit">المبرمج مرتضى / Programmer Mortada</b></div>
+  <div><b data-i18n="credit">المطور مرتضى / Developer Mortada</b></div>
   <div><span data-i18n="contact">تواصل</span>:
     Instagram <a href="https://instagram.com/hd34" target="_blank" rel="noopener">@hd34</a> ·
     <a href="tel:+17633422732" dir="ltr">+17633422732</a> ·
@@ -411,7 +411,7 @@ function derived(d){
 var I18N={
 ar:{dir:"rtl",langBtn:"English",title:"استوديو صحة أقراص SMART وNVMe",
 subtitle:"الصق مخرجات smartctl الحقيقية لقرص HDD أو SSD أو NVMe (نص أو JSON) فيحلّلها المتصفح محلياً بالكامل: درجة صحة من 100 بخصومات معلنة سطراً بسطر، تنبيهات حرجة (قطاعات مُعاد تخصيصها/معلّقة، تآكل NVMe، احتياطي منخفض، حرارة)، مقارنة بين أقراصك، ولقطات تاريخية تكشف تدهور القرص عبر الزمن. لا تغادر بيانات أقراصك جهازك أبداً.",
-credit:"المبرمج مرتضى / Programmer Mortada",contact:"تواصل",
+credit:"المطور مرتضى / Developer Mortada",contact:"تواصل",
 sample:"تحميل عيّنات توضيحية",exportJson:"تصدير JSON",exportCsv:"تصدير CSV",print:"طباعة التقرير",
 dashTitle:"لوحة التحكم",dashHint:"مؤشرات حقيقية محسوبة من الأقراص التي حلّلتها أنت الآن — تتحدث فوراً مع كل قرص تضيفه أو تحذفه.",
 kDrives:"أقراص محلّلة",kWorst:"أسوأ درجة صحة",kCritical:"تنبيهات حرجة",kTemp:"متوسط الحرارة °C",kCap:"السعة الكلية TB",kHours:"مجموع ساعات التشغيل",
@@ -488,7 +488,7 @@ sabThinking:"صابونة تفكّر",
 sugg:["ما هذا المشروع؟","كيف أجلب بيانات قرصي؟","ما أسوأ قرص عندي؟","ماذا تعني درجة الصحة؟","هل أحتاج نسخاً احتياطياً؟"]},
 en:{dir:"ltr",langBtn:"العربية",title:"SMART & NVMe Drive Health Studio",
 subtitle:"Paste real smartctl output for an HDD, SSD or NVMe drive (text or JSON) and the browser analyzes it fully locally: a health score out of 100 with every deduction disclosed, critical alerts (reallocated/pending sectors, NVMe wear, low spare, temperature), drive comparison, and historical snapshots that expose degradation over time. Your drive data never leaves your device.",
-credit:"المبرمج مرتضى / Programmer Mortada",contact:"Contact",
+credit:"المطور مرتضى / Developer Mortada",contact:"Contact",
 sample:"Load illustrative samples",exportJson:"Export JSON",exportCsv:"Export CSV",print:"Print report",
 dashTitle:"Dashboard",dashHint:"Real indicators computed from the drives you analyzed just now — updated instantly as you add or remove drives.",
 kDrives:"Drives analyzed",kWorst:"Worst health score",kCritical:"Critical alerts",kTemp:"Average temp °C",kCap:"Total capacity TB",kHours:"Total power-on hours",
@@ -869,7 +869,7 @@ $("fileLbl").addEventListener("keydown",function(ev){
 $("exportJsonBtn").addEventListener("click",function(){
   if(!drives.length){ showParseMsg(T("exportNone"),false); return; }
   download("smart-drive-health.json",JSON.stringify({exportedAt:new Date().toISOString(),
-    credit:"المبرمج مرتضى / Programmer Mortada",
+    credit:"المطور مرتضى / Developer Mortada",
     drives:drives.map(function(e){return {sample:e.sample,drive:e.d,score:e.score,derived:e.derived};})},null,2),"application/json");
 });
 $("exportCsvBtn").addEventListener("click",function(){
@@ -914,10 +914,10 @@ function localAnswer(q){
   var s=q.toLowerCase(), ar=lang==="ar";
   function has(){ for(var i=0;i<arguments.length;i++) if(s.indexOf(arguments[i])>=0) return true; return false; }
   if(has("اسمك","من انت","من أنت","your name","who are you"))
-    return ar?"أنا صابونة AI 🔴 مساعدة المبرمج مرتضى داخل هذا المشروع.":"I am Sabouna AI 🔴, Programmer Mortada's assistant inside this project.";
+    return ar?"أنا صابونة AI 🔴 مساعدة المطور مرتضى داخل هذا المشروع.":"I am Sabouna AI 🔴, Developer Mortada's assistant inside this project.";
   if(has("صنعك","طوّرك","طورك","من صنع","من طوّر","من طور","المبرمج","who made","developer","mortada","مرتضى"))
-    return ar?"صانع هذا المشروع ومطوّره هو المبرمج مرتضى / Programmer Mortada، وأنا صابونة AI مساعدته داخل المشروع."
-             :"This project was made and developed by Programmer Mortada (المبرمج مرتضى), and I am Sabouna AI, his assistant inside the project.";
+    return ar?"صانع هذا المشروع ومطوّره هو المطور مرتضى / Developer Mortada، وأنا صابونة AI مساعدته داخل المشروع."
+             :"This project was made and developed by Developer Mortada (المطور مرتضى), and I am Sabouna AI, his assistant inside the project.";
   if(has("كيف أستخدم","كيف استخدم","طريقة الاستخدام","how do i use","how to use"))
     return ar?"1) ثبّت smartmontools. 2) شغّل sudo smartctl -a /dev/sda أو /dev/nvme0 (ويندوز كمسؤول: smartctl -a C:). 3) الصق المخرجات كاملة في صندوق الإدخال واضغط «تحليل القرص». 4) اقرأ الدرجة والخصومات والتوصيات، وكرّر لأقراصك الأخرى، واحفظ لقطة تاريخية لتتبّع التدهور."
              :"1) Install smartmontools. 2) Run sudo smartctl -a /dev/sda or /dev/nvme0 (Windows admin: smartctl -a C:). 3) Paste the full output into the input box and press “Analyze drive”. 4) Read the score, deductions and recommendations, repeat for other drives, and save a historical snapshot to track degradation.";
